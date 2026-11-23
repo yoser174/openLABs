@@ -1,0 +1,285 @@
+"""End-to-end worker tests using in-memory repos and real loopback TCP MLLP server."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from hl7_bridge.domain.models import ValidatorDoctor
+from hl7_bridge.domain.validator_router import ValidatorRouter
+from hl7_bridge.transport.mllp_client import MLLPClient
+from hl7_bridge.workers.cancel_worker import CancelWorker
+from hl7_bridge.workers.order_worker import OrderWorker
+from tests.conftest import (
+    FakeOpenLabRepo,
+    FakeSimrsRepo,
+    LoopbackMLLPServer,
+    make_sample_order,
+    make_test_settings,
+)
+
+
+def test_order_worker_bridges_stream_and_kirim_order_resend(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [
+        ValidatorDoctor("ATD", "dr. A", "SIP1", "K1"),
+        ValidatorDoctor("EWT", "dr. B", "SIP2", "K2"),
+    ]
+
+    t1 = datetime(2026, 11, 18, 10, 0, 0)
+    t2 = datetime(2026, 11, 18, 10, 1, 0)
+    t_old = datetime(2025, 5, 1, 8, 0, 0)  # Older than initial_watermark -> only reachable via kirim_order!
+
+    simrs.active_orders["REG001"] = make_sample_order("REG001", sysdatetime=t1)
+    simrs.active_orders["REG002"] = make_sample_order("REG002", sysdatetime=t2)
+    simrs.active_orders["REG_RESEND"] = make_sample_order("REG_RESEND", sysdatetime=t_old)
+    openlab.resend_queue.append("REG_RESEND")
+    openlab.resend_queue.append("REG_MISSING")
+
+    with LoopbackMLLPServer() as srv:
+        settings = make_test_settings(tmp_path, order_port=srv.port)
+        router = ValidatorRouter(openlab)
+        with MLLPClient(srv.host, srv.port) as mllp:
+            worker = OrderWorker(settings, simrs, openlab, router, mllp)
+            stats = worker.run_once()
+
+    assert stats.bridged == 2
+    assert stats.resends == 1
+    assert stats.skipped == 1
+    assert stats.nacked == 0
+    assert len(srv.received_messages) == 3
+
+    # Verify resend sent REG_RESEND itself (regression check against legacy RS_LAST_REGNO bug)
+    assert "ORC|NW|REG_RESEND|" in srv.received_messages[2]
+    assert openlab.resend_queue == []
+
+    # Verify worklist_header + worklist_tindakan + watermark + validator counter persisted
+    assert set(openlab.worklist_headers.keys()) == {"REG001", "REG002", "REG_RESEND"}
+    assert ("REG001", "9043") in openlab.worklist_tindakan
+    assert ("REG001", "1901") in openlab.worklist_tindakan
+    assert openlab.watermarks["order_new"] == (t2, "REG002")
+
+    today = date.today()
+    assert openlab.validator_counts[(today, "ATD")] + openlab.validator_counts[(today, "EWT")] == 3
+
+
+def test_order_worker_advances_watermark_on_itemless_ref(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    t1 = datetime(2026, 11, 18, 10, 0, 0)
+    simrs.extra_active_refs.append(("REG_NO_ITEMS", t1))
+
+    with LoopbackMLLPServer() as srv:
+        settings = make_test_settings(tmp_path, order_port=srv.port)
+        router = ValidatorRouter(openlab)
+        with MLLPClient(srv.host, srv.port) as mllp:
+            worker = OrderWorker(settings, simrs, openlab, router, mllp)
+            stats = worker.run_once()
+
+    assert stats.skipped == 1
+    assert stats.bridged == 0
+    assert openlab.watermarks["order_new"] == (t1, "REG_NO_ITEMS")
+
+
+def test_order_worker_aborts_without_advancing_watermark_on_mllp_down(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [
+        ValidatorDoctor("ATD", "dr. A", "SIP1", "K1"),
+        ValidatorDoctor("EWT", "dr. B", "SIP2", "K2"),
+    ]
+    t1 = datetime(2026, 11, 18, 10, 0, 0)
+    simrs.active_orders["REG_DOWN"] = make_sample_order("REG_DOWN", sysdatetime=t1)
+
+    # Bind and immediately close to get a guaranteed refused port
+    with LoopbackMLLPServer() as srv:
+        closed_port = srv.port
+
+    settings = make_test_settings(tmp_path, order_port=closed_port)
+    initial_wm = settings.initial_watermark
+    router = ValidatorRouter(openlab)
+    mllp = MLLPClient("127.0.0.1", closed_port, timeout_sec=0.5)
+    worker = OrderWorker(settings, simrs, openlab, router, mllp)
+
+    with pytest.raises(OSError):
+        worker.run_once()
+
+    assert openlab.watermarks["order_new"] == (initial_wm, "")
+    assert "REG_DOWN" not in openlab.worklist_headers
+    assert openlab.get_validator_counts(date.today()) == {}
+
+
+def test_order_worker_queues_nack_and_retries_later(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    t1 = datetime(2026, 11, 18, 10, 0, 0)
+    t2 = datetime(2026, 11, 18, 10, 1, 0)
+    simrs.active_orders["REG_NACK"] = make_sample_order("REG_NACK", sysdatetime=t1)
+    simrs.active_orders["REG_OK"] = make_sample_order("REG_OK", sysdatetime=t2)
+
+    def responder(msg: str, idx: int) -> str:
+        # Reject first attempt of REG_NACK, accept REG_OK and retry attempt of REG_NACK
+        if "ORC|NW|REG_NACK|" in msg and idx == 1:
+            return "MSH|^~\\&|INF|LAB\rMSA|AE|1|Temporary error\r"
+        return "MSH|^~\\&|INF|LAB\rMSA|AA|2|OK\r"
+
+    now_utc = [datetime.now(timezone.utc)]
+    with LoopbackMLLPServer(responder=responder) as srv:
+        settings = make_test_settings(tmp_path, order_port=srv.port)
+        router = ValidatorRouter(openlab)
+        with MLLPClient(srv.host, srv.port) as mllp:
+            worker = OrderWorker(
+                settings,
+                simrs,
+                openlab,
+                router,
+                mllp,
+                utc_now=lambda: now_utc[0],
+            )
+            stats1 = worker.run_once()
+
+            assert stats1.nacked == 1
+            assert stats1.bridged == 1
+            assert ("REG_NACK", "NW") in openlab.retry_queue
+            assert "REG_OK" in openlab.worklist_headers
+            assert openlab.watermarks["order_new"] == (t2, "REG_OK")
+
+            # Advance clock past backoff & mark retry as due, then run second cycle
+            now_utc[0] += timedelta(seconds=60)
+            openlab.due_retries_override.add(("REG_NACK", "NW"))
+            stats2 = worker.run_once()
+            assert stats2.retried_ok == 1
+            assert ("REG_NACK", "NW") not in openlab.retry_queue
+            assert "REG_NACK" in openlab.worklist_headers
+
+
+def test_cancel_worker_sends_xo_and_deletes_tindakan(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [
+        ValidatorDoctor("ATD", "dr. A", "SIP1", "K1"),
+        ValidatorDoctor("EWT", "dr. B", "SIP2", "K2"),
+    ]
+    openlab.worklist_tindakan[("REG010", "9043")] = {"no_pendaftaran": "REG010", "kd_tindakan": "9043"}
+    openlab.worklist_tindakan[("REG010", "1901")] = {"no_pendaftaran": "REG010", "kd_tindakan": "1901"}
+
+    cancel_order = make_sample_order("REG010", sysdatetime=datetime(2026, 11, 18, 11, 0, 0))
+    cancel_order.items = [cancel_order.items[0]]  # Cancel only 9043
+    simrs.cancelled_orders["REG010"] = cancel_order
+
+    with LoopbackMLLPServer() as srv:
+        settings = make_test_settings(tmp_path, cancel_port=srv.port)
+        router = ValidatorRouter(openlab)
+        with MLLPClient(srv.host, srv.port) as mllp:
+            worker = CancelWorker(settings, simrs, openlab, router, mllp)
+            stats = worker.run_once()
+
+    assert stats.cancelled == 1
+    assert "ORC|XO|REG010|" in srv.received_messages[0]
+    assert ("REG010", "9043") not in openlab.worklist_tindakan
+    assert ("REG010", "1901") in openlab.worklist_tindakan
+    assert openlab.watermarks["order_cancel"] == (datetime(2026, 11, 18, 11, 0, 0), "REG010")
+    # Cancellations must not skew validator assignment workload counts
+    assert openlab.get_validator_counts(date.today()) == {}
+
+
+def test_order_worker_infinity_disabled_persists_openlab_and_pauses_queues(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [
+        ValidatorDoctor("ATD", "dr. A", "SIP1", "K1"),
+        ValidatorDoctor("EWT", "dr. B", "SIP2", "K2"),
+    ]
+
+    t1 = datetime(2026, 11, 18, 12, 0, 0)
+    t_old = datetime(2025, 5, 1, 8, 0, 0)
+    simrs.active_orders["REG_OFF_1"] = make_sample_order("REG_OFF_1", sysdatetime=t1)
+    simrs.active_orders["REG_RESEND"] = make_sample_order("REG_RESEND", sysdatetime=t_old)
+    simrs.active_orders["REG_RETRY"] = make_sample_order("REG_RETRY", sysdatetime=t_old)
+    openlab.resend_queue.append("REG_RESEND")
+    openlab.enqueue_retry(
+        "REG_RETRY",
+        "NW",
+        error="prior NACK",
+        hl7_payload="MSH|...",
+        max_attempts=3,
+    )
+    openlab.due_retries_override.add(("REG_RETRY", "NW"))
+
+    settings = make_test_settings(tmp_path, infinity_enabled=False)
+    router = ValidatorRouter(openlab)
+    worker = OrderWorker(settings, simrs, openlab, router, mllp_client=None)
+    stats = worker.run_once()
+
+    assert stats.fetched == 1
+    assert stats.bridged == 1
+    assert stats.resends == 0
+    assert stats.retried_ok == 0
+    assert stats.nacked == 0
+
+    assert "REG_OFF_1" in openlab.worklist_headers
+    assert ("REG_OFF_1", "9043") in openlab.worklist_tindakan
+    assert ("REG_OFF_1", "1901") in openlab.worklist_tindakan
+    assert openlab.watermarks["order_new"] == (t1, "REG_OFF_1")
+    assert openlab.validator_counts[(date.today(), "ATD")] == 1
+
+    # Infinity-specific queues remain paused and untouched.
+    assert openlab.fetch_resend_calls == 0
+    assert openlab.fetch_due_retries_calls == 0
+    assert openlab.resend_queue == ["REG_RESEND"]
+    assert ("REG_RETRY", "NW") in openlab.retry_queue
+
+
+def test_cancel_worker_infinity_disabled_deletes_openlab_and_pauses_retries(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.worklist_tindakan[("REG_OFF_C", "9043")] = {"no_pendaftaran": "REG_OFF_C", "kd_tindakan": "9043"}
+    openlab.worklist_tindakan[("REG_OFF_C", "1901")] = {"no_pendaftaran": "REG_OFF_C", "kd_tindakan": "1901"}
+
+    t1 = datetime(2026, 11, 18, 12, 30, 0)
+    cancel_order = make_sample_order("REG_OFF_C", sysdatetime=t1)
+    cancel_order.items = [cancel_order.items[0]]
+    simrs.cancelled_orders["REG_OFF_C"] = cancel_order
+
+    simrs.cancelled_orders["REG_XO_RETRY"] = make_sample_order(
+        "REG_XO_RETRY",
+        sysdatetime=datetime(2025, 5, 1, 8, 0, 0),
+    )
+    openlab.enqueue_retry(
+        "REG_XO_RETRY",
+        "XO",
+        error="prior XO NACK",
+        hl7_payload="MSH|...",
+        max_attempts=3,
+    )
+    openlab.due_retries_override.add(("REG_XO_RETRY", "XO"))
+
+    settings = make_test_settings(tmp_path, infinity_enabled=False)
+    router = ValidatorRouter(openlab)
+    worker = CancelWorker(settings, simrs, openlab, router, mllp_client=None)
+    stats = worker.run_once()
+
+    assert stats.fetched == 1
+    assert stats.cancelled == 1
+    assert stats.retried_ok == 0
+    assert stats.nacked == 0
+    assert ("REG_OFF_C", "9043") not in openlab.worklist_tindakan
+    assert ("REG_OFF_C", "1901") in openlab.worklist_tindakan
+    assert openlab.watermarks["order_cancel"] == (t1, "REG_OFF_C")
+    assert openlab.fetch_due_retries_calls == 0
+    assert ("REG_XO_RETRY", "XO") in openlab.retry_queue
+
+
+def test_workers_require_mllp_when_infinity_enabled(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    router = ValidatorRouter(openlab)
+    settings = make_test_settings(tmp_path, infinity_enabled=True)
+
+    with pytest.raises(ValueError, match="mllp_client is required"):
+        OrderWorker(settings, simrs, openlab, router, mllp_client=None)
+
+    with pytest.raises(ValueError, match="mllp_client is required"):
+        CancelWorker(settings, simrs, openlab, router, mllp_client=None)

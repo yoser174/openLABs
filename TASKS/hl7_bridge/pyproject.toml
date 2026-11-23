@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hl7-bridge"
+version = "0.1.0"
+description = "High-performance modular HL7 Order & Cancellation bridge for OpenLab and Roche Cobas Infinity"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "python-dateutil>=2.9",
+    "sqlalchemy>=2.0",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+hl7-bridge = "hl7_bridge.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hl7_bridge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
