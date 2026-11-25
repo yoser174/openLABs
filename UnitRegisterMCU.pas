@@ -58,8 +58,8 @@ end;
 
 procedure TfrmRegisterBatchMCU.UniButton1Click(Sender: TObject);
 begin
-  frmCariPasien.ShowModal();
   frmCariPasien.call_form := 'register_mcu';
+  frmCariPasien.ShowModal();
 end;
 
 procedure TfrmRegisterBatchMCU.UniFormCreate(Sender: TObject);

@@ -1,4 +1,4 @@
-object frmEnvChart: TfrmEnvChart
+﻿object frmEnvChart: TfrmEnvChart
   Left = 0
   Top = 0
   ClientHeight = 553
@@ -75,7 +75,7 @@ object frmEnvChart: TfrmEnvChart
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'SELECT STR_TO_DATE(VALIDATE_ON,'#39'%Y%m%d%H%i%s'#39') VALIDATE_ON,RESUL' +
+        'SELECT CASE WHEN VALIDATE_ON ~ ''^[0-9]{14}$'' THEN to_timestamp(VALIDATE_ON, ''YYYYMMDDHH24MISS'') END VALIDATE_ON,RESUL' +
         'T_VALUE'
       'FROM'
       'result_detail'
@@ -85,7 +85,7 @@ object frmEnvChart: TfrmEnvChart
         'AND id IN (SELECT  nomor FROM order_header WHERE pasien_id = :pa' +
         'sien_id )'
       'AND VALIDATE_ON IS NOT NULL '
-      'AND concat('#39#39',RESULT_VALUE * 1) = RESULT_VALUE'
+      'AND RESULT_VALUE ~ '#39'^-?[0-9]+([.][0-9]+)?$'#39
       'ORDER BY VALIDATE_ON')
     Left = 112
     Top = 432
@@ -98,9 +98,9 @@ object frmEnvChart: TfrmEnvChart
       end
       item
         Name = 'PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '88'
+        Value = 88
       end>
   end
   object dsHist: TDataSource

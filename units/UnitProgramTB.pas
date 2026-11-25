@@ -89,11 +89,16 @@ implementation
 
 {$R *.dfm}
 
+uses
+  MainModule;
+
 procedure TUniProgramTB.loadData();
+var
+  NomorVal: Int64;
 begin
   if QHasilTBHdr.Active then
     QHasilTBHdr.Active := False;
-  QHasilTBHdr.ParamByName('nomor').Value := edNomor.Text;
+  QHasilTBHdr.ParamByName('nomor').Value := Trim(edNomor.Text);
   QHasilTBHdr.Active := True;
 
   btnSimpan.Caption := 'Simpan';
@@ -132,7 +137,13 @@ begin
 
     if QHasilTBDtl.Active then
       QHasilTBDtl.Active := False;
-    QHasilTBDtl.ParamByName('nomor').Value := edNomor.Text;
+    if TryStrToInt64(Trim(edNomor.Text), NomorVal) then
+      QHasilTBDtl.ParamByName('nomor').AsLargeInt := NomorVal
+    else
+    begin
+      QHasilTBDtl.ParamByName('nomor').DataType := ftLargeint;
+      QHasilTBDtl.ParamByName('nomor').Clear;
+    end;
     QHasilTBDtl.Active := True;
 
     btnHapus.Enabled := False;
@@ -181,14 +192,17 @@ begin
   begin
     ShowMask('Loading');
     UniSession.Synchronize();
-    if cmdExec.Active then
-      cmdExec.Active := False;
-    cmdExec.Params.Clear;
-    cmdExec.CommandText.Text := 'delete from program_tb where id = :id ';
-    cmdExec.ParamByName('id').Value := QHasilTBDtl.FieldByName('id').AsInteger;
-    cmdExec.Execute();
-    loadData();
-    HideMask;
+    try
+      if cmdExec.Active then
+        cmdExec.Active := False;
+      cmdExec.Params.Clear;
+      cmdExec.CommandText.Text := 'delete from program_tb where id = :id ';
+      cmdExec.ParamByName('id').AsInteger := QHasilTBDtl.FieldByName('id').AsInteger;
+      cmdExec.Execute();
+      loadData();
+    finally
+      HideMask;
+    end;
   end;
 end;
 
@@ -234,39 +248,50 @@ begin
 end;
 
 procedure TUniProgramTB.btnSimpanClick(Sender: TObject);
+var
+  NomorVal: Int64;
 begin
+  if not TryStrToInt64(Trim(edNomor.Text), NomorVal) then
+  begin
+    ShowMessage('No. Lab / No. Sampel harus berupa angka.');
+    edNomor.SetFocus;
+    Exit;
+  end;
+
   ShowMask('Loading');
   UniSession.Synchronize();
-
-  if cmdExec.Active then
-    cmdExec.Active := False;
-  cmdExec.Params.Clear;
-  if btnSimpan.Caption = 'Simpan' then
-  begin
-    cmdExec.CommandText.Text :=
-      'insert into program_tb (nomor,no_identitas,tanggal,nama_upk,alasan_diag,alasan_tindak,hasil_s1,hasil_p,hasil_s2,keterangan) values (:nomor,:no_identitas,:tanggal,:nama_upk,:alasan_diag,:alasan_tindak,:hasil_s1,:hasil_p,:hasil_s2,:keterangan)';
-  end
-  else
-  begin
-    // update
-    cmdExec.CommandText.Text :=
-      'update program_tb set nomor=:nomor,no_identitas=:no_identitas,tanggal=:tanggal ,nama_upk=:nama_upk,alasan_diag=:alasan_diag,alasan_tindak=:alasan_tindak,hasil_s1=:hasil_s1,hasil_p=:hasil_p,hasil_s2=:hasil_s2,keterangan=:keterangan where id=:id ;';
-    cmdExec.ParamByName('id').Value := dtl_id;
+  try
+    if cmdExec.Active then
+      cmdExec.Active := False;
+    cmdExec.Params.Clear;
+    if btnSimpan.Caption = 'Simpan' then
+    begin
+      cmdExec.CommandText.Text :=
+        'insert into program_tb (nomor,no_identitas,tanggal,nama_upk,alasan_diag,alasan_tindak,hasil_s1,hasil_p,hasil_s2,keterangan) values (:nomor,:no_identitas,:tanggal,:nama_upk,:alasan_diag,:alasan_tindak,:hasil_s1,:hasil_p,:hasil_s2,:keterangan)';
+    end
+    else
+    begin
+      // update
+      cmdExec.CommandText.Text :=
+        'update program_tb set nomor=:nomor,no_identitas=:no_identitas,tanggal=:tanggal ,nama_upk=:nama_upk,alasan_diag=:alasan_diag,alasan_tindak=:alasan_tindak,hasil_s1=:hasil_s1,hasil_p=:hasil_p,hasil_s2=:hasil_s2,keterangan=:keterangan where id=:id ;';
+      cmdExec.ParamByName('id').AsInteger := dtl_id;
+    end;
+    cmdExec.ParamByName('nomor').AsLargeInt := NomorVal;
+    cmdExec.ParamByName('no_identitas').AsString := edID.Text;
+    cmdExec.ParamByName('tanggal').AsDate := dtTglPeriksa.DateTime;
+    cmdExec.ParamByName('nama_upk').AsString := edNamaUPK.Text;
+    cmdExec.ParamByName('alasan_diag').AsString := edAlasanDiag.Text;
+    cmdExec.ParamByName('alasan_tindak').AsString := edAlasanLanjut.Text;
+    cmdExec.ParamByName('hasil_s1').AsString := edHasilS1.Text;
+    cmdExec.ParamByName('hasil_p').AsString := edHasilP.Text;
+    cmdExec.ParamByName('hasil_s2').AsString := edHasilS2.Text;
+    cmdExec.ParamByName('keterangan').AsString := edKet.Text;
+    cmdExec.Execute();
+    loadData();
+    btnSimpan.Caption := 'Simpan';
+  finally
+    HideMask;
   end;
-  cmdExec.ParamByName('nomor').Value := edNomor.Text;
-  cmdExec.ParamByName('no_identitas').Value := edID.Text;
-  cmdExec.ParamByName('tanggal').Value := dtTglPeriksa.DateTime;
-  cmdExec.ParamByName('nama_upk').Value := edNamaUPK.Text;
-  cmdExec.ParamByName('alasan_diag').Value := edAlasanDiag.Text;
-  cmdExec.ParamByName('alasan_tindak').Value := edAlasanLanjut.Text;
-  cmdExec.ParamByName('hasil_s1').Value := edHasilS1.Text;
-  cmdExec.ParamByName('hasil_p').Value := edHasilP.Text;
-  cmdExec.ParamByName('hasil_s2').Value := edHasilS2.Text;
-  cmdExec.ParamByName('keterangan').Value := edKet.Text;
-  cmdExec.Execute();
-  loadData();
-  HideMask;
-  btnSimpan.Caption := 'Simpan';
 end;
 
 procedure TUniProgramTB.edNomorKeyPress(Sender: TObject; var Key: Char);

@@ -135,7 +135,7 @@ object frmCariDokter: TfrmCariDokter
     SQL.Strings = (
       
         'select * from dokter where nama like :cari and organisasi_id = :' +
-        'organisasi_id order by nama limit 0,100')
+        'organisasi_id order by nama limit 100')
     Left = 344
     Top = 8
     ParamData = <
@@ -147,9 +147,9 @@ object frmCariDokter: TfrmCariDokter
       end
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSPasien: TDataSource

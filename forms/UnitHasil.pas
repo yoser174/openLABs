@@ -176,7 +176,7 @@ begin
   ROLE_VIEW_CONFIDENTIAL_RESULT := False;
   ROLE_RESULT_PDF_VIEW := False;
 
-  user_profile_id := UniApplication.Cookies.GetCookie('user_profile_id');
+  user_profile_id := UniMainModule.UserProfileId;
 
   if QRole.Active then
     QRole.Active := False;
@@ -324,8 +324,7 @@ begin
   if QDtl.Active then
     QDtl.Active := False;
   QDtl.ParamByName('header_id').Value := order_id;
-  QDtl.ParamByName('user_profile_id').Value := UniApplication.Cookies.GetCookie
-    ('user_profile_id');
+  QDtl.ParamByName('user_profile_id').Value := UniMainModule.UserProfileId;
   QDtl.Active := True;
 
   if JASPER_RESULT then

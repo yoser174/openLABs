@@ -151,8 +151,7 @@ begin
   cmdExec.ParamByName('specimen_id').Value := QSpecimen.FieldByName('id')
     .AsInteger;
   cmdExec.ParamByName('suffix').Value := edSuffix.Text;
-  cmdExec.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
 
   cmdExec.Execute();
 
@@ -184,8 +183,7 @@ begin
   if QTube.Active then
     QTube.Active := False;
   QTube.ParamByName('nama').Value := '%' + edCariNama.Text + '%';
-  QTube.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QTube.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTube.Active := True;
 end;
 
@@ -203,7 +201,7 @@ begin
     QSpecimen.Active := False;
 
   QSpecimen.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QSpecimen.Active := True;
 end;
 
@@ -212,7 +210,7 @@ begin
   if QSpecimen.Active then
     QSpecimen.Active := False;
   QSpecimen.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QSpecimen.Active := True;
 end;
 

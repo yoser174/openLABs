@@ -1,4 +1,4 @@
-object frmCariPasien: TfrmCariPasien
+﻿object frmCariPasien: TfrmCariPasien
   Left = 0
   Top = 0
   ClientHeight = 527
@@ -193,9 +193,9 @@ object frmCariPasien: TfrmCariPasien
         'p.wilayah,CONCAT(p.telepon,'#39'/'#39',p.hp) tlp,p.alamat,'
       'p.no_ktp,'
       
-        'CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'#39' th '#39',TIME' +
-        'STAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
-        'MESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur,'
+        'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'#39' th '#39',TIME' +
+        'STAMPDIFF('#39'MONTH'#39', p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
+        'MESTAMPDIFF('#39'DAY'#39', p.tanggal_lahir, now() ) % 30.4375 )) as umur,'
       'jk.nama kelamin, p.catatan'
       
         'from pasien p, prefix pf,jenis_kelamin jk where p.prefix_id = pf' +

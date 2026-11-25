@@ -1,4 +1,4 @@
-object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
+﻿object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
   Left = 0
   Top = 0
   ClientHeight = 648
@@ -295,7 +295,7 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
       'left join pasien on order_header.pasien_id = pasien.id'
       'left join dokter on order_header.dokter_id = dokter.id'
       'where'
-      'order_header.tanggal like '#39'2019-03-17%'#39
+      'to_char(order_header.tanggal,'#39'YYYY-MM-DD'#39') like '#39'2019-03-17%'#39
       'order by order_header.nomor')
     Left = 656
     Top = 24
@@ -312,9 +312,9 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
         'select p.id,p.jenis_kelamin_id,CONCAT(pf.nama,'#39' '#39', p.nama) nama,' +
         'p.wilayah,CONCAT(p.telepon,'#39'/'#39',p.hp) tlp,p.alamat,'
       
-        'CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'#39' th '#39',TIME' +
-        'STAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
-        'MESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur'
+        'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'#39' th '#39',TIME' +
+        'STAMPDIFF('#39'MONTH'#39', p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
+        'MESTAMPDIFF('#39'DAY'#39', p.tanggal_lahir, now() ) % 30.4375 )) as umur'
       
         ' from pasien p, prefix pf where p.prefix_id = pf.id and p.nama l' +
         'ike '#39'%tes%'#39' order by p.nama')
@@ -344,21 +344,16 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '14'
+        Value = 14
       end>
   end
   object qKuintansi: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select pb.nomor no_kuitansi,oh.nomor,p.noreg, p.nama, pb.jumlah,' +
-        'tb.nama tipe_bayar, u.nama user, pb.tanggal, tp.nama tipe_pasien' +
-        ', d.nama dokter,p.alamat,p.telepon,p.hp,'
-      
-        'pb.tagihan,CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now()),'#39 +
-        ' th'#39') usia,p.tanggal_lahir,'
+      'select pb.nomor no_kuitansi,oh.nomor,p.noreg, p.nama, pb.jumlah,tb.nama tipe_bayar, u.nama user, pb.tanggal, tp.nama tipe_pasien, d.nama dokter,p.alamat,p.telepon,p.hp,'
+      'pb.tagihan,cast(CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'' th'') as varchar) usia,p.tanggal_lahir,'
       'pf.nama prefix,jk.nama jenis_kelamin'
       'from'
       'order_header oh,'
@@ -379,15 +374,16 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
       'and pb.user_id = u.id'
       'and oh.tipe_pasien_id = tp.id'
       'and oh.dokter_id = d.id'
-      'and oh.id = :header_id')
+      'and oh.id = :header_id'
+    )
     Left = 48
     Top = 312
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '816631'
+        Value = 816631
       end>
     object qKuintansinomor: TStringField
       AutoGenerateValue = arDefault
@@ -547,9 +543,9 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
         'a) nama,jk.nama kelamin,'
       'p.no_ktp,p.tanggal_lahir,'
       
-        'CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'#39' th '#39',TIME' +
-        'STAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
-        'MESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur,'
+        'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'#39' th '#39',TIME' +
+        'STAMPDIFF('#39'MONTH'#39', p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
+        'MESTAMPDIFF('#39'DAY'#39', p.tanggal_lahir, now() ) % 30.4375 )) as umur,'
       'p.alamat,p.hp,'
       'p.noreg, d.nama dokter,'
       'tp.nama tipe_pasien,'
@@ -592,15 +588,15 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
       'where '
       'd.header_id = :header_id'
       'and js.id is not null'
-      'order by js.id,t.kode')
+      'order by js.id')
     Left = 360
     Top = 424
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '10'
+        Value = 10
       end>
   end
   object DSPrint: TDataSource
@@ -612,15 +608,9 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
     Active = True
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.c' +
-        'etak_nota,t.ada_harga,'
-      
-        'oh.nomor,CONCAT(pr.nama,'#39' '#39',p.nama) nama,p.telepon,d.nama dokter' +
-        ',tp.nama tipe_pasien,'
-      
-        'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, a' +
-        'np.nama ansuransi, au.user_name'
+      'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.cetak_nota,t.ada_harga,'
+      'oh.nomor,cast(CONCAT(pr.nama,'' '',p.nama) as varchar) nama,p.telepon,d.nama dokter,tp.nama tipe_pasien,'
+      'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, anp.nama ansuransi, au.user_name'
       ',oh.tanggal,'
       'od.diskon,'
       'oh.disc_amount,'
@@ -628,9 +618,9 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
       'oh.tagihan,'
       'od.harga - (od.harga * od.diskon/100) harga_total,'
       'oh.disc_pct,'
-      'case oh.flgLunas when '#39'Y'#39' then '#39'LUNAS'#39
-      'else '#39'BELUM LUNAS'#39
-      'end flgLunas,'
+      'cast(case oh.flgLunas when ''Y'' then ''LUNAS'''
+      'else ''BELUM LUNAS'''
+      'end as varchar) flgLunas,'
       'p.hp'
       'from'
       'order_detail od,'
@@ -656,15 +646,16 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
       'and oh.ansuransi_pasien_id = anp.id'
       'and od.header_id = :header_id'
       'and pb.user_id = au.id'
-      'order by t.kode')
+      'order by t.kode'
+    )
     Left = 536
     Top = 472
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '44'
+        Value = 44
       end>
     object qPrintheader_id: TIntegerField
       AutoGenerateValue = arDefault
@@ -674,7 +665,7 @@ object frmStatusHasilPembayaran: TfrmStatusHasilPembayaran
     object qPrintlevel: TIntegerField
       AutoGenerateValue = arDefault
       FieldName = 'level'
-      Origin = '`level`'
+      Origin = 'level'
       ProviderFlags = []
       ReadOnly = True
     end

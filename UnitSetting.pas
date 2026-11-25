@@ -94,8 +94,7 @@ procedure TfrmSetting.UniFormBeforeShow(Sender: TObject);
 begin
   if QUser.Active then
     QUser.Active := False;
-  QUser.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QUser.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QUser.Active := True;
 
   // if QParams.Active then

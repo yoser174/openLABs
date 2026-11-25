@@ -21,6 +21,10 @@ type
     UniContainerPanel2: TUniContainerPanel;
     UniContainerPanel3: TUniContainerPanel;
     UniGroupBox1: TUniGroupBox;
+    UniGroupBoxTests: TUniGroupBox;
+    UniDBGrid2: TUniDBGrid;
+    QTests: TFDQuery;
+    dsTests: TDataSource;
     QSample: TFDQuery;
     UniLabel2: TUniLabel;
     UniDBEdit1: TUniDBEdit;
@@ -38,6 +42,7 @@ type
     btnReceive: TUniButton;
     cbAuto: TUniCheckBox;
     cmdRcv: TFDCommand;
+    cmdDelRcv: TFDCommand;
     UniDBGrid1: TUniDBGrid;
     QReceiveLast: TFDQuery;
     dsReceiveLast: TDataSource;
@@ -55,18 +60,23 @@ implementation
 
 {$R *.dfm}
 
+uses
+  MainModule;
+
 procedure TuniSampleReceive.btnReceiveClick(Sender: TObject);
 begin
   // receive sample
   if QSample.RecordCount > 0 then
   begin
-    if cmdRcv.Active then
-      cmdRcv.Active := False;
+    // libpq menolak banyak perintah dalam satu prepared statement,
+    // jadi DELETE dan INSERT dieksekusi terpisah.
+    cmdDelRcv.ParamByName('sample_id').Value := edSampleID.Text;
+    cmdDelRcv.Execute();
+
     cmdRcv.ParamByName('sample_id').Value := edSampleID.Text;
     cmdRcv.ParamByName('no_pendaftaran').Value :=
       QSample.FieldByName('no_pendaftaran').AsString;
-    cmdRcv.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
+    cmdRcv.ParamByName('user_id').Value := UniMainModule.UserIdInt;
     cmdRcv.ParamByName('tube').Value := QSample.FieldByName('tube').AsString;
     cmdRcv.Execute();
 
@@ -75,6 +85,8 @@ begin
       '] berhasil diterima.",  header: false, autoCloseDelay: 7 })');
 
     QSample.Active := False;
+    if QTests.Active then
+      QTests.Active := False;
     edSampleID.clear;
     edSampleID.SetFocus;
     QReceiveLast.Refresh;
@@ -91,33 +103,42 @@ procedure TuniSampleReceive.btnCekDataClick(Sender: TObject);
 begin
   ShowMask('Loading');
   UniSession.Synchronize();
-  if edSampleID.Text <> '' then
-  begin
-    //
-    if QSample.Active then
-      QSample.Active := False;
-    QSample.ParamByName('no_sid').Value := edSampleID.Text;
-    QSample.Active := True;
-
-    btnReceive.Enabled := False;
-
-    if QSample.RecordCount = 0 then
+  try
+    if edSampleID.Text <> '' then
     begin
-      ShowMessage('No Sampel / Barcode [' + edSampleID.Text +
-        '] tidak ditemukan.');
-      edSampleID.clear;
-      edSampleID.SetFocus;
-    end
-    else
-    begin
-      btnReceive.Enabled := True;
-      if cbAuto.Checked then
-        btnReceiveClick(self);
+      if QSample.Active then
+        QSample.Active := False;
+      QSample.ParamByName('no_sid').Value := edSampleID.Text;
+      QSample.Active := True;
+
+      if QTests.Active then
+        QTests.Active := False;
+
+      btnReceive.Enabled := False;
+
+      if QSample.RecordCount = 0 then
+      begin
+        ShowMessage('No Sampel / Barcode [' + edSampleID.Text +
+          '] tidak ditemukan.',
+          procedure(Sender: TComponent; AResult: Integer)
+          begin
+            edSampleID.SetFocus;
+            edSampleID.SelectAll;
+          end);
+      end
+      else
+      begin
+        QTests.ParamByName('no_pendaftaran').Value :=
+          QSample.FieldByName('no_pendaftaran').AsString;
+        QTests.Active := True;
+        btnReceive.Enabled := True;
+        if cbAuto.Checked then
+          btnReceiveClick(self);
+      end;
     end;
-
+  finally
+    HideMask;
   end;
-
-  HideMask;
 end;
 
 procedure TuniSampleReceive.UniFrameReady(Sender: TObject);

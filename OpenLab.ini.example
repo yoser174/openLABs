@@ -1,0 +1,25 @@
+[Db]
+Host=127.0.0.1
+Port=5433
+Database=openlab
+User=lis_app
+Password=
+VendorLib=C:\Program Files\PostgreSQL\18\bin\libpq.dll
+
+[Settings]
+; rest   = langsung ke JasperReports Server (tanpa bridge, tanpa file)
+; bridge = lewat service bridge lama (menyimpan file di files/jasper)
+JasperMode=rest
+JasperUrl=http://localhost:8080/jasperserver
+JasperUser=
+JasperPassword=
+JasperReportFolder=/reports/OPENLAB/
+JasperResultFolder=/reports/INFINITY/
+; Dipakai hanya saat fallback ke bridge
+JasperHost=http://localhost
+JasperPort=7000
+;JasperToken=
+
+[JasperReports]
+
+[JasperParams]

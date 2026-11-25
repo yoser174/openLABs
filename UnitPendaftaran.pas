@@ -331,7 +331,7 @@ begin
   if frmPendaftaran.QCheckTest.Active then
     frmPendaftaran.QCheckTest.Active := False;
   frmPendaftaran.QCheckTest.SQL.Text :=
-    ' SELECT harga.id,IFNULL(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
+    ' SELECT harga.id,COALESCE(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
     + ' test_id = ' + QuotedStr(frmPendaftaran.QTest.FieldByName('id').AsString)
     + ' AND tipe_pasien.nama = ' + QuotedStr(frmPendaftaran.cbTipePasien.Text) +
     ' AND urgency.nama = ' + QuotedStr(frmPendaftaran.cbCito.Text);
@@ -477,7 +477,7 @@ begin
     if frmPendaftaran.QCheckTest.Active then
       frmPendaftaran.QCheckTest.Active := False;
     frmPendaftaran.QCheckTest.SQL.Text :=
-      ' SELECT harga.id,IFNULL(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
+      ' SELECT harga.id,COALESCE(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
       + ' test_id = ' + QuotedStr(frmPendaftaran.QTest.FieldByName('id')
       .AsString) + ' AND tipe_pasien.nama = ' +
       QuotedStr(frmPendaftaran.cbTipePasien.Text) + ' AND urgency.nama = ' +
@@ -551,6 +551,7 @@ end;
 
 procedure TfrmPendaftaran.btnCariPasienClick(Sender: TObject);
 begin
+  frmCariPasien.call_form := 'pendaftaran_legacy';
   frmCariPasien.ShowModal();
 end;
 
@@ -851,7 +852,7 @@ begin
     QEditPasien.SQL.Text :=
       'select p.*,k.nama as kelamin_nama,pf.nama as pf_nama, ';
     QEditPasien.SQL.Text := QEditPasien.SQL.Text +
-      'TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ) as th,TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12 as bl,FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 ) as hr ';
+      'EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int as th,EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12 as bl,FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 ) as hr ';
     QEditPasien.SQL.Text := QEditPasien.SQL.Text +
       ' from  pasien p, jenis_kelamin k, prefix pf where p.id = ' +
       edPasienId.Text +

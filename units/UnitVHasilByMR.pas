@@ -67,7 +67,7 @@ implementation
 
 {$R *.dfm}
 
-uses UnitHasil, UnitPasienHistori, UnitNotifList, UnitNotifAdd;
+uses MainModule, UnitHasil, UnitPasienHistori, UnitNotifList, UnitNotifAdd;
 
 procedure TUniVHasilByMR.btnHasilClick(Sender: TObject);
 begin
@@ -128,8 +128,7 @@ begin
   begin
     if QNotifList.Active then
       QNotifList.Active := False;
-    QNotifList.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
+    QNotifList.ParamByName('user_id').Value := UniMainModule.UserIdInt;
     QNotifList.Active := True;
     ShowModal;
   end;

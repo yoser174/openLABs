@@ -70,8 +70,13 @@ type
       Column: TUniDBGridColumn; Attribs: TUniCellAttribs);
     procedure UniDBGrid2DrawColumnCell(Sender: TObject; ACol, ARow: Integer;
       Column: TUniDBGridColumn; Attribs: TUniCellAttribs);
+    procedure UniFrameDestroy(Sender: TObject);
+    procedure UniPageControl1Change(Sender: TObject);
   private
     { Private declarations }
+    FRefreshingAlarm: Boolean;
+    FValidLoaded: Boolean;
+    procedure UpdateAlarmStatusLabel;
   public
     { Public declarations }
   end;
@@ -80,7 +85,7 @@ implementation
 
 {$R *.dfm}
 
-uses UnitAksesLogin, UnitSettingAsal, UnitLapor,
+uses MainModule, UnitAksesLogin, UnitSettingAsal, UnitLapor,
   uniGUIApplication, UnitReportJasper,
   UnitReportDisplay;
 
@@ -99,10 +104,10 @@ end;
 
 procedure TUniViewerCriticalMon.btnLaporkanClick(Sender: TObject);
 begin
-  if QValid.RecordCount > 0 then
+  if QValid.Active and (not QValid.IsEmpty) then
   begin
-    frmLapor.fullname := UniApplication.Cookies.GetCookie('UserName');
-    frmLapor.id_user := UniApplication.Cookies.GetCookie('UserId');
+    frmLapor.fullname := UniMainModule.UserName;
+    frmLapor.id_user := UniMainModule.UserId;
     frmLapor.nomor_lab := QValid.FieldByName('nomor').AsString;
     frmLapor.ShowModal;
   end;
@@ -113,43 +118,9 @@ begin
   frmAsal.ShowModal();
 end;
 
-procedure TUniViewerCriticalMon.tmHasilAlarmTimer(Sender: TObject);
+procedure TUniViewerCriticalMon.UpdateAlarmStatusLabel;
 begin
-  if QHasil.Active then
-    QHasil.Active := False;
-  QHasil.ParamByName('user').Value := UniApplication.Cookies.GetCookie
-    ('UserName');
-  QHasil.Active := True;
-
-  if QTipeAlaram.Active then
-    QTipeAlaram.Active := False;
-  QTipeAlaram.ParamByName('user').Value := UniApplication.Cookies.GetCookie
-    ('UserName');
-  QTipeAlaram.Active := True;
-
-  if QHasil.RecordCount > 0 then
-  begin
-    if QTipeAlaram.FieldByName('rutin').AsInteger > 0 then
-      UniSession.AddJS
-        ('var x_rutin = document.getElementById("myAudio"); x_rutin.play();');
-    if QTipeAlaram.FieldByName('cito').AsInteger > 0 then
-      UniSession.AddJS
-        ('var x_cito = document.getElementById("myAudio_cito"); x_cito.play();');
-  end
-  else
-  begin
-    if QTipeAlaram.FieldByName('rutin').AsInteger = 0 then
-      UniSession.AddJS
-        ('var x_rutin = document.getElementById("myAudio"); x_rutin.pause();');
-    if QTipeAlaram.FieldByName('cito').AsInteger = 0 then
-      UniSession.AddJS
-        ('var x_cito = document.getElementById("myAudio_cito"); x_cito.pause();');
-  end;
-end;
-
-procedure TUniViewerCriticalMon.tmLabelTimer(Sender: TObject);
-begin
-  if QHasil.RecordCount > 0 then
+  if QHasil.Active and (QHasil.RecordCount > 0) then
   begin
     if lblInfo.Font.Color = clRed then
       lblInfo.Font.Color := clBlue
@@ -159,51 +130,117 @@ begin
   end
   else
   begin
-    if lblInfo.Font.Color = clBlack then
-      lblInfo.Font.Color := clGreen
-    else
-      lblInfo.Font.Color := clBlack;
+    lblInfo.Font.Color := clGreen;
     lblInfo.Caption := 'Monitoring...';
   end;
+end;
 
-  tmLabel.Enabled := True;
+procedure TUniViewerCriticalMon.tmHasilAlarmTimer(Sender: TObject);
+var
+  HasCito: Boolean;
+  HasRutin: Boolean;
+  LabStr: string;
+begin
+  if FRefreshingAlarm then
+    Exit;
+  FRefreshingAlarm := True;
+  try
+    if QHasil.Active then
+      QHasil.Active := False;
+    QHasil.ParamByName('user').Value := UniMainModule.UserName;
+    QHasil.Active := True;
+
+    HasCito := False;
+    HasRutin := False;
+    if QHasil.RecordCount > 0 then
+    begin
+      QHasil.DisableControls;
+      try
+        QHasil.First;
+        while not QHasil.Eof do
+        begin
+          LabStr := QHasil.FieldByName('lab').AsString;
+          if SameText(LabStr, 'CITO') then
+            HasCito := True
+          else
+            HasRutin := True;
+          if HasCito and HasRutin then
+            Break;
+          QHasil.Next;
+        end;
+        QHasil.First;
+      finally
+        QHasil.EnableControls;
+      end;
+    end;
+
+    if HasRutin then
+      UniSession.AddJS
+        ('var x_rutin = document.getElementById("myAudio"); if (x_rutin) { var p = x_rutin.play(); if (p && p.catch) p.catch(function(){}); }')
+    else
+      UniSession.AddJS
+        ('var x_rutin = document.getElementById("myAudio"); if (x_rutin) { x_rutin.pause(); }');
+
+    if HasCito then
+      UniSession.AddJS
+        ('var x_cito = document.getElementById("myAudio_cito"); if (x_cito) { var p = x_cito.play(); if (p && p.catch) p.catch(function(){}); }')
+    else
+      UniSession.AddJS
+        ('var x_cito = document.getElementById("myAudio_cito"); if (x_cito) { x_cito.pause(); }');
+
+    UpdateAlarmStatusLabel;
+  finally
+    FRefreshingAlarm := False;
+  end;
+end;
+
+procedure TUniViewerCriticalMon.tmLabelTimer(Sender: TObject);
+begin
+  tmLabel.Enabled := False;
+  UpdateAlarmStatusLabel;
 end;
 
 procedure TUniViewerCriticalMon.btnRefreshValidClick(Sender: TObject);
 begin
-  if QValid.Active then
-    QValid.Active := False;
-  QValid.Active := True
+  QValid.Close;
+  QValid.Open;
+  FValidLoaded := True;
+end;
+
+procedure TUniViewerCriticalMon.UniPageControl1Change(Sender: TObject);
+begin
+  if (UniPageControl1.ActivePage = tsValidated) and (not FValidLoaded) then
+    btnRefreshValidClick(Self);
 end;
 
 procedure TUniViewerCriticalMon.UniButton1Click(Sender: TObject);
 begin
+  if (not QHasil.Active) or QHasil.IsEmpty then
+    Exit;
+
   if cmdHapus.Active then
     cmdHapus.Active := False;
   cmdHapus.ParamByName('nomor').Value := QHasil.FieldByName('nomor').AsString;
   cmdHapus.Execute();
 
-  if QHasil.Active then
-    QHasil.Active := False;
-  QHasil.ParamByName('user').Value := UniApplication.Cookies.GetCookie
-    ('UserName');
-  QHasil.Active := True;
-
+  tmHasilAlarmTimer(Self);
 end;
 
 procedure TUniViewerCriticalMon.UniDBGrid1ColumnSort(Column: TUniDBGridColumn;
   Direction: Boolean);
 begin
-  if SameText(Column.FieldName, 'nomor') then
+  if QHasil.Active and SameText(Column.FieldName, 'nomor') then
     QHasil.IndexName := 'NomorIndex';
 end;
 
 procedure TUniViewerCriticalMon.UniDBGrid1DrawColumnCell(Sender: TObject;
   ACol, ARow: Integer; Column: TUniDBGridColumn; Attribs: TUniCellAttribs);
 begin
-  if ACol = 5 then
+  if SameText(Column.FieldName, 'hasil') then
   begin
-    Attribs.Color := clRed;
+    Attribs.Color := $002626DC;
+    Attribs.Font.Color := clWhite;
+    Attribs.Font.Style := [fsBold];
   end;
 end;
 
@@ -234,16 +271,18 @@ end;
 procedure TUniViewerCriticalMon.UniDBGrid2ColumnSort(Column: TUniDBGridColumn;
   Direction: Boolean);
 begin
-  if SameText(Column.FieldName, 'nomor') then
+  if QValid.Active and SameText(Column.FieldName, 'nomor') then
     QValid.IndexName := 'NomorIndex';
 end;
 
 procedure TUniViewerCriticalMon.UniDBGrid2DrawColumnCell(Sender: TObject;
   ACol, ARow: Integer; Column: TUniDBGridColumn; Attribs: TUniCellAttribs);
 begin
-  if ACol = 5 then
+  if SameText(Column.FieldName, 'hasil') then
   begin
-    Attribs.Color := clRed;
+    Attribs.Color := $002626DC;
+    Attribs.Font.Color := clWhite;
+    Attribs.Font.Style := [fsBold];
   end;
 end;
 
@@ -254,25 +293,45 @@ begin
 end;
 
 procedure TUniViewerCriticalMon.UniFrameReady(Sender: TObject);
+var
+  RefreshSec: Integer;
 begin
+  tmLabel.Enabled := False;
+  tmHasilAlarm.Enabled := False;
+  tmHasilAlarm.ChainMode := True;
+  FValidLoaded := False;
+
   UniPageControl1.ActivePage := tsAlarm;
 
   dtStart.DateTime := EncodeDate(DateUtils.YearOf(Now),
     DateUtils.MonthOf(Now), 1);
   dtEnd.DateTime := Now;
 
-  tmHasilAlarm.Enabled := True;
+  RefreshSec := 10;
   if QParameters.Active then
     QParameters.Active := False;
   QParameters.ParamByName('name').Value := 'REFRESH_TIME';
   QParameters.Active := True;
 
   if QParameters.RecordCount > 0 then
-    tmHasilAlarm.Interval := QParameters.FieldByName('value_num')
-      .AsInteger * 1000;
+    RefreshSec := QParameters.FieldByName('value_num').AsInteger;
+  QParameters.Close;
 
-  btnRefreshValidClick(self);
+  if RefreshSec < 10 then
+    RefreshSec := 10;
+  tmHasilAlarm.Interval := RefreshSec * 1000;
 
+  tmHasilAlarmTimer(Self);
+  tmHasilAlarm.Enabled := True;
+end;
+
+procedure TUniViewerCriticalMon.UniFrameDestroy(Sender: TObject);
+begin
+  tmHasilAlarm.Enabled := False;
+  tmLabel.Enabled := False;
+  QHasil.Close;
+  QValid.Close;
+  QParameters.Close;
 end;
 
 procedure TUniViewerCriticalMon.UniSpeedButton1Click(Sender: TObject);

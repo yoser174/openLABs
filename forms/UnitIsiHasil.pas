@@ -27,6 +27,9 @@ type
   var
     order_detail_id: integer;
     HasilAsli, caller_form: string;
+    OnAfterSave: TProc;
+    procedure OpenForDetail(AOrderDetailId: Integer; const ANamaTest,
+      AHasil: string; AOnAfterSave: TProc);
   end;
 
 function frmIsiHasil: TfrmIsiHasil;
@@ -36,11 +39,22 @@ implementation
 {$R *.dfm}
 
 uses
-  MainModule, uniGUIApplication, Main, UnitDBHelper;
+  MainModule, uniGUIApplication, UnitDBHelper;
 
 function frmIsiHasil: TfrmIsiHasil;
 begin
   Result := TfrmIsiHasil(UniMainModule.GetFormInstance(TfrmIsiHasil));
+end;
+
+procedure TfrmIsiHasil.OpenForDetail(AOrderDetailId: Integer; const ANamaTest,
+  AHasil: string; AOnAfterSave: TProc);
+begin
+  order_detail_id := AOrderDetailId;
+  lbNamaTest.Caption := ANamaTest;
+  cbHasil.Text := AHasil;
+  HasilAsli := AHasil;
+  OnAfterSave := AOnAfterSave;
+  ShowModal;
 end;
 
 procedure TfrmIsiHasil.cbHasilKeyDown(Sender: TObject; var Key: Word;
@@ -60,8 +74,7 @@ begin
       cmdHasil.Params.Add.Name := 'hasil_tipe';
       cmdHasil.ParamByName('hasil_tipe').Value := hasil_tipe;
       cmdHasil.Params.Add.Name := 'hasil_oleh';
-      cmdHasil.ParamByName('hasil_oleh').Value :=
-        UniApplication.Cookies.GetCookie('UserId');
+      cmdHasil.ParamByName('hasil_oleh').Value := UniMainModule.UserId;
 
       if hasil_tipe = 1 then
       begin
@@ -92,16 +105,8 @@ begin
         'update order_detail set order_detail_result_id = :order_detail_result_id where id = :id';
       cmdHasil.Execute;
 
-      if caller_form = 'UnitKDayList' then
-      begin
-        MainForm.frmDayList.QDtl.Active := False;
-        MainForm.frmDayList.QDtl.Active := True;
-      end;
-      if caller_form = 'UnitKMedVal' then
-      begin
-        MainForm.frmMedVal.QDtl.Active := False;
-        MainForm.frmMedVal.QDtl.Active := True;
-      end;
+      if Assigned(OnAfterSave) then
+        OnAfterSave();
 
       Close;
     end;

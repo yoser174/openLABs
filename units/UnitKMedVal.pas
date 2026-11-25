@@ -110,7 +110,7 @@ implementation
 
 {$R *.dfm}
 
-uses UnitIsiHasil, UnitReportJasper;
+uses MainModule, UnitIsiHasil, UnitReportJasper, UnitDBHelper;
 
 procedure TUniKMedVal.btnPDFClick(Sender: TObject);
 begin
@@ -119,8 +119,8 @@ begin
     UniSession.Synchronize();
     UniSession.SendFile(reportExecReqParamsDownload('pdf',
       QRep.FieldByName('kode').AsString, QHeader.FieldByName('nomor').AsString,
-      UniApplication.Cookies.GetCookie('OrganisasiId'),
-      UniApplication.Cookies.GetCookie('LokasiId')),
+      UniMainModule.OrganisasiId,
+      UniMainModule.LokasiId),
       'PMI_PCR_REPORT_' + UpperCase(QHeader.FieldByName('nama').AsString)
       .Replace(' ', '_') + '.pdf');
   finally
@@ -134,12 +134,14 @@ begin
   if Key = VK_RETURN then
     if QDtl.RecordCount > 0 then
     begin
-      frmIsiHasil.caller_form := 'UnitKMedVal';
-      frmIsiHasil.order_detail_id := QDtl.FieldByName('id').AsInteger;
-      frmIsiHasil.lbNamaTest.Caption := QDtl.FieldByName('nama_test').AsString;
-      frmIsiHasil.cbHasil.Text := QDtl.FieldByName('hasil').AsString;
-      frmIsiHasil.HasilAsli := QDtl.FieldByName('hasil').AsString;
-      frmIsiHasil.ShowModal;
+      frmIsiHasil.OpenForDetail(
+        QDtl.FieldByName('id').AsInteger,
+        QDtl.FieldByName('nama_test').AsString,
+        QDtl.FieldByName('hasil').AsString,
+        procedure
+        begin
+          RefreshDataSet(QDtl);
+        end);
     end;
 end;
 
@@ -164,7 +166,7 @@ begin
     if cmdTechVal.Active then
       cmdTechVal.Active := False;
     cmdTechVal.ParamByName('val_teknis_oleh').Value :=
-      UniApplication.Cookies.GetCookie('UserId');
+      UniMainModule.UserId;
     cmdTechVal.ParamByName('id').Value :=
       QDtl.FieldByName('order_detail_result_id').AsInteger;
     cmdTechVal.Execute();
@@ -183,7 +185,7 @@ begin
     if cmdMedVal.Active then
       cmdMedVal.Active := False;
     cmdMedVal.ParamByName('val_medis_oleh').Value :=
-      UniApplication.Cookies.GetCookie('UserId');
+      UniMainModule.UserId;
     cmdMedVal.ParamByName('id').Value :=
       QDtl.FieldByName('order_detail_result_id').AsInteger;
     cmdMedVal.Execute();
@@ -248,14 +250,15 @@ begin
         ('id').AsString;
 
     if cbAsalPasien.Text <> '' then
-      tmpSQL := tmpSQL + ' AND tp.id = ' + QAsalPasien.FieldByName
+      tmpSQL := tmpSQL + ' AND ap.id = ' + QAsalPasien.FieldByName
         ('id').AsString;
 
     if cbPerujuk.Text <> '' then
-      tmpSQL := tmpSQL + ' AND tp.id = ' + QPerujuk.FieldByName('id').AsString;
+      tmpSQL := tmpSQL + ' AND oh.perujuk_id = ' +
+        QPerujuk.FieldByName('id').AsString;
 
     if cbAnsuransi.Text <> '' then
-      tmpSQL := tmpSQL + ' AND tp.id = ' + QAnsuransi.FieldByName('id')
+      tmpSQL := tmpSQL + ' AND anp.id = ' + QAnsuransi.FieldByName('id')
         .AsString;
 
     if (NoLabDari.Text <> '') and (NoLabSampai.Text <> '') then
@@ -303,8 +306,8 @@ begin
     UniSession.Synchronize();
     UniURLFrame1.URL := reportExecReqParams('pdf', QRep.FieldByName('kode')
       .AsString, QHeader.FieldByName('nomor').AsString,
-      UniApplication.Cookies.GetCookie('OrganisasiId'),
-      UniApplication.Cookies.GetCookie('LokasiId'));
+      UniMainModule.OrganisasiId,
+      UniMainModule.LokasiId);
   finally
     HideMask;
   end;
@@ -312,7 +315,7 @@ end;
 
 procedure TUniKMedVal.UniFrameBeforeReady(Sender: TObject);
 begin
-  sSQL := 'SELECT oh.id,date(oh.tanggal) tanggal,oh.nomor,p.noreg,p.nama,p.tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien, '
+  sSQL := 'SELECT oh.id,cast(oh.tanggal as date) tanggal,oh.nomor,p.noreg,p.nama,p.tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien, '
     + 'ap.nama asal_pasien, anp.nama ansuransi_pasien,d.nama dokter,oh.tanggal tanggal_dt '
     + 'FROM order_header oh ' + 'LEFT JOIN pasien p ON oh.pasien_id = p.id ' +
     'LEFT JOIN jenis_kelamin jk ON p.jenis_kelamin_id = jk.id ' +
@@ -320,8 +323,8 @@ begin
     'LEFT JOIN asal_pasien ap ON oh.asal_pasien_id = ap.id ' +
     'LEFT JOIN ansuransi_pasien anp ON oh.ansuransi_pasien_id = anp.id ' +
     'LEFT JOIN dokter d ON oh.dokter_id = d.id ' + 'WHERE oh.organisasi_id = ' +
-    UniApplication.Cookies.GetCookie('OrganisasiId') + ' AND oh.lokasi_id = ' +
-    UniApplication.Cookies.GetCookie('LokasiId');
+    UniMainModule.OrganisasiId + ' AND oh.lokasi_id = ' +
+    UniMainModule.LokasiId;
 
   dtTgl0.DateTime := now;
   dtTgl1.DateTime := now;
@@ -330,31 +333,25 @@ begin
   if QTipePasien.Active then
     QTipePasien.Active := False;
   QTipePasien.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QTipePasien.Active := True;
 
   if QAsalPasien.Active then
     QAsalPasien.Active := False;
   QAsalPasien.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QAsalPasien.Active := True;
 
   if QPerujuk.Active then
     QPerujuk.Active := False;
   QPerujuk.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
-  QPerujuk.Active := True;
-
-  if QPerujuk.Active then
-    QPerujuk.Active := False;
-  QPerujuk.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QPerujuk.Active := True;
 
   if QAnsuransi.Active then
     QAnsuransi.Active := False;
   QAnsuransi.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QAnsuransi.Active := True;
 
   QRep.Open();

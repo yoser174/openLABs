@@ -200,7 +200,7 @@ object frmRegisterBatchMCU: TfrmRegisterBatchMCU
       'select distinct pd.test_id,t.kode,t.nama,h.harga'
       'from'
       'panel_detail pd'
-      'left join test t on pd.test_id = t.id'
+      'left join test t on pd.test_id::text = t.id'
       'left join harga h on pd.test_id = h.test_id'
       'where'
       'pd.panel_header_id = :panel_header_id'
@@ -211,21 +211,21 @@ object frmRegisterBatchMCU: TfrmRegisterBatchMCU
     ParamData = <
       item
         Name = 'PANEL_HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '2'
+        Value = 2
       end
       item
         Name = 'URGENCY_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end
       item
         Name = 'TIPE_PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object QAsal: TFDQuery

@@ -122,7 +122,7 @@ object frmCariAnsuransi: TfrmCariAnsuransi
   object QAnsuransi: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'select * from ansuransi_pasien order by nama limit 0,100')
+      'select * from ansuransi_pasien order by nama limit 100')
     Left = 312
     Top = 64
   end

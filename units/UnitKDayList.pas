@@ -56,18 +56,16 @@ implementation
 
 {$R *.dfm}
 
-uses MainModule, UnitCariOrder, UnitIsiHasil;
+uses MainModule, UnitCariOrder, UnitIsiHasil, UnitDBHelper;
 
 procedure TUniKDayList.pmRerunTestClick(Sender: TObject);
 begin
   if cmdRerunTest.Active then
     cmdRerunTest.Active := False;
   cmdRerunTest.ParamByName('id').Value :=
-    QDtl.FieldByName('order_detail_result_id').AsInteger;
+    QDtl.FieldByName('id').AsInteger;
   cmdRerunTest.Execute();
-  if QDtl.Active then
-    QDtl.Active := False;
-  QDtl.Active := True;
+  RefreshDataSet(QDtl);
 end;
 
 procedure TUniKDayList.pmTechValClick(Sender: TObject);
@@ -76,14 +74,11 @@ begin
   begin
     if cmdTechVal.Active then
       cmdTechVal.Active := False;
-    cmdTechVal.ParamByName('val_teknis_oleh').Value :=
-      UniApplication.Cookies.GetCookie('UserId');
+    cmdTechVal.ParamByName('val_teknis_oleh').Value := UniMainModule.UserId;
     cmdTechVal.ParamByName('id').Value :=
       QDtl.FieldByName('order_detail_result_id').AsInteger;
     cmdTechVal.Execute();
-    if QDtl.Active then
-      QDtl.Active := False;
-    QDtl.Active := True;
+    RefreshDataSet(QDtl);
   end
   else
     ShowMessage('Hasil masih kosong. teken ENTER untuk isi hasil.');
@@ -95,12 +90,14 @@ begin
   if Key = VK_RETURN then
     if QDtl.RecordCount > 0 then
     begin
-      frmIsiHasil.caller_form := 'UnitKDayList';
-      frmIsiHasil.order_detail_id := QDtl.FieldByName('id').AsInteger;
-      frmIsiHasil.lbNamaTest.Caption := QDtl.FieldByName('nama_test').AsString;
-      frmIsiHasil.cbHasil.Text := QDtl.FieldByName('hasil').AsString;
-      frmIsiHasil.HasilAsli := QDtl.FieldByName('hasil').AsString;
-      frmIsiHasil.ShowModal;
+      frmIsiHasil.OpenForDetail(
+        QDtl.FieldByName('id').AsInteger,
+        QDtl.FieldByName('nama_test').AsString,
+        QDtl.FieldByName('hasil').AsString,
+        procedure
+        begin
+          RefreshDataSet(QDtl);
+        end);
     end;
 end;
 
@@ -161,7 +158,7 @@ procedure TUniKDayList.UniFrameBeforeReady(Sender: TObject);
 var
   sSQL: string;
 begin
-  sSQL := 'SELECT oh.id,date(oh.tanggal) tanggal,oh.nomor,p.noreg,p.nama,p.tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien, '
+  sSQL := 'SELECT oh.id,cast(oh.tanggal as date) tanggal,oh.nomor,p.noreg,p.nama,p.tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien, '
     + 'ap.nama asal_pasien, anp.nama ansuransi_pasien,d.nama dokter,oh.tanggal tanggal_dt '
     + 'FROM order_header oh ' + 'LEFT JOIN pasien p ON oh.pasien_id = p.id ' +
     'LEFT JOIN jenis_kelamin jk ON p.jenis_kelamin_id = jk.id ' +
@@ -173,9 +170,8 @@ begin
   sSQL := sSQL + 'WHERE oh.tanggal between ' +
     QuotedStr(FormatDateTime('YYYY-MM-DD 00:00:00', now)) + ' and ' +
     QuotedStr(FormatDateTime('YYYY-MM-DD 23:59:59', now)) +
-    ' and  oh.organisasi_id = ' + UniApplication.Cookies.GetCookie
-    ('OrganisasiId') + ' and  oh.lokasi_id = ' +
-    UniApplication.Cookies.GetCookie('LokasiId');
+    ' and  oh.organisasi_id = ' + UniMainModule.OrganisasiId + ' and  oh.lokasi_id = ' +
+    UniMainModule.LokasiId;
 
   // ShowMessage(sSQL);
   // exit;

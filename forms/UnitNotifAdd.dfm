@@ -150,8 +150,7 @@ object frmNotifAdd: TfrmNotifAdd
       'jenis_kelamin.nama jenis_kelamin,'
       'pasien.tanggal_lahir, '
       
-        'YEAR(CURRENT_TIMESTAMP) - YEAR(tanggal_lahir) - (RIGHT(CURRENT_T' +
-        'IMESTAMP, 5) < RIGHT(tanggal_lahir, 5)) as usia,'
+        'date_part('#39'year'#39', age(CURRENT_TIMESTAMP, tanggal_lahir)) as usia,'
       'pasien.alamat,pasien.hp '
       'from '
       'pasien'

@@ -45,8 +45,7 @@ procedure TfrmSetingNotif.UniButton1Click(Sender: TObject);
 begin
   if cmdUpdate.Active then
     cmdUpdate.Active := False;
-  cmdUpdate.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
+  cmdUpdate.ParamByName('user_id').Value := UniMainModule.UserId;
   cmdUpdate.ParamByName('value').Value := edTimeout.Value;
   cmdUpdate.Execute();
   UniSession.AddJS
@@ -62,8 +61,7 @@ begin
   edTimeout.Value := 2;
   if QTimeout.Active then
     QTimeout.Active := False;
-  QTimeout.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
+  QTimeout.ParamByName('user_id').Value := UniMainModule.UserId;
   QTimeout.Active := True;
   if QTimeout.RecordCount > 0 then
     edTimeout.Value := QTimeout.FieldByName('value').AsInteger;

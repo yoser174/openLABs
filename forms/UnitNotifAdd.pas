@@ -98,7 +98,7 @@ begin
 
   cmdAdd.CommandText.Text := ' DELETE FROM notifikasi WHERE noreg = ' +
     QuotedStr(QPasienAdd.FieldByName('noreg').AsString) + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId') + ';';
+    UniMainModule.UserId + ';';
   cmdAdd.Execute;
 
   if cmdAdd.Active then
@@ -106,14 +106,14 @@ begin
   if cbEmail.Checked then
     cmdAdd.CommandText.Text :=
       'INSERT INTO notifikasi (user_id,noreg,notifikasi_ke,notifikasi_receiver,last_result_detail_id) VALUES ( '
-      + UniApplication.Cookies.GetCookie('UserId') + ',' +
+      + UniMainModule.UserId + ',' +
       QuotedStr(QPasienAdd.FieldByName('noreg').AsString) + ',' +
       QuotedStr('email') + ',' + QuotedStr(edEmail.Text) + ',' +
       QuotedStr(QLastResId.FieldByName('last_val').AsString) + ');'
   else
     cmdAdd.CommandText.Text :=
       'INSERT INTO notifikasi (user_id,noreg,last_result_detail_id) VALUES ( ' +
-      UniApplication.Cookies.GetCookie('UserId') + ',' +
+      UniMainModule.UserId + ',' +
       QuotedStr(QPasienAdd.FieldByName('noreg').AsString) + ',' +
       QuotedStr(QLastResId.FieldByName('last_val').AsString) + ');';
 

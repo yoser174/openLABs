@@ -48,8 +48,7 @@ begin
     cmd.Params.Add.Name := 'nama';
     cmd.ParamByName('nama').Value := edProfil.Text;
     cmd.Params.Add.Name := 'organisasi_id';
-    cmd.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-      ('OrganisasiId');
+    cmd.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
 
     cmd.CommandText.Text :=
       'insert into user_profile (nama,organisasi_id) values (:nama,:organisasi_id);';

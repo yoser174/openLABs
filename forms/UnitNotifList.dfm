@@ -90,9 +90,9 @@ object frmNotifList: TfrmNotifList
     ParamData = <
       item
         Name = 'USER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object dsList: TDataSource

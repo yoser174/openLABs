@@ -94,8 +94,8 @@ end;
 
 procedure TfrmHomeService.btnCariPasienClick(Sender: TObject);
 begin
+  frmCariPasien.call_form := 'home_service_legacy';
   frmCariPasien.ShowModal();
-  frmCariPasien.call_form := 'home_service';
 end;
 
 procedure TfrmHomeService.btnCetakClick(Sender: TObject);
@@ -218,7 +218,7 @@ begin
     FormatDateTime('yyyy-MM-dd HH:mm:ss', dtpWaktuAmbil.DateTime);
   cmdInsert.ParamByName('catatan').AsString := mmIsiCatatan.Lines.Text;
   cmdInsert.ParamByName('isi_user_id').AsString :=
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   cmdInsert.Execute();
   refreshData();
   btnCancelClick(self);
@@ -274,7 +274,7 @@ begin
             if cmdAmbil.Active then
               cmdAmbil.Active := False;
             cmdAmbil.ParamByName('user_id').AsString :=
-              UniApplication.Cookies.GetCookie('UserId');
+              UniMainModule.UserId;
             cmdAmbil.ParamByName('id').AsString :=
               qPending.FieldByName('id').AsString;
             cmdAmbil.Execute();

@@ -77,7 +77,7 @@ begin
     if Active then
       Active := False;
 
-    sSQL := 'SELECT oh.id,date(oh.tanggal) tanggal,oh.nomor,p.noreg,p.nama,p.tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien, '
+    sSQL := 'SELECT oh.id,cast(oh.tanggal as date) tanggal,oh.nomor,p.noreg,p.nama,p.tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien, '
       + 'ap.nama asal_pasien, anp.nama ansuransi_pasien,d.nama dokter,oh.tanggal tanggal_dt '
       + 'FROM order_header oh ' + 'LEFT JOIN pasien p ON oh.pasien_id = p.id ' +
       'LEFT JOIN jenis_kelamin jk ON p.jenis_kelamin_id = jk.id ' +
@@ -89,9 +89,8 @@ begin
     sSQL := sSQL + 'WHERE oh.tanggal between ' +
       QuotedStr(FormatDateTime('YYYY-MM-DD 00:00:00', dtTgl0.DateTime)) +
       ' and ' + QuotedStr(FormatDateTime('YYYY-MM-DD 23:59:59', dtTgl1.DateTime)
-      ) + ' and  oh.organisasi_id = ' + UniApplication.Cookies.GetCookie
-      ('OrganisasiId') + ' and  oh.lokasi_id = ' +
-      UniApplication.Cookies.GetCookie('LokasiId');
+      ) + ' and  oh.organisasi_id = ' + UniMainModule.OrganisasiId + ' and  oh.lokasi_id = ' +
+      UniMainModule.LokasiId;
     if edNoMR.Text <> '' then
       sSQL := sSQL + ' AND p.noreg like ' + QuotedStr('%' + edNoMR.Text + '%');
     if edName.Text <> '' then

@@ -155,6 +155,7 @@ object frmDokterBaru: TfrmDokterBaru
     Caption = 'Cancel'
     TabOrder = 10
     OnClick = UniButton1Click
+    IconCls = 'x-fas fa-times'
   end
   object UniBitBtn1: TUniBitBtn
     Left = 168
@@ -165,6 +166,8 @@ object frmDokterBaru: TfrmDokterBaru
     Caption = 'Save'
     TabOrder = 8
     OnClick = UniBitBtn1Click
+    Images = UniMainModule.NativeIcons
+    ImageIndex = 0
   end
   object edUmur: TUniSpinEdit
     Left = 96
@@ -198,7 +201,7 @@ object frmDokterBaru: TfrmDokterBaru
         'mat,telepon,handphone,fax,agama_id,tanggal_pasien_pertama,total_' +
         'pasien,total_amount,organisasi_id) '
       
-        'VALUE(:nama,:umur,:tanggal_lahir,:jenis_kelamin_id,:alamat,:tele' +
+        'VALUES(:nama,:umur,:tanggal_lahir,:jenis_kelamin_id,:alamat,:tele' +
         'pon,:handphone,:fax,0,NOW(),0,0,:organisasi_id)')
     ParamData = <
       item
@@ -246,7 +249,7 @@ object frmDokterBaru: TfrmDokterBaru
   object QLastInsId: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'SELECT LAST_INSERT_ID() last_insert_id;')
+      'SELECT lastval() AS last_insert_id')
     Left = 112
     Top = 320
   end

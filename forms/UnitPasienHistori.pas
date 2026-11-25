@@ -148,7 +148,7 @@ begin
   if QData.Active then
     QData.Active := False;
   QData.SQL.Text := 'SELECT distinct CONCAT(result_detail.id,' + QuotedStr(' (')
-    + ',left(order_header.tanggal,10),' + QuotedStr(')') + ') id FROM ' +
+    + ',cast(order_header.tanggal as date),' + QuotedStr(')') + ') id FROM ' +
     'result_detail ' +
     ' left join order_header on result_detail.id = order_header.nomor ' +
     ' WHERE ' + ' result_detail.id IN ( ' + 'SELECT nomor ' + 'FROM ' +
@@ -178,7 +178,7 @@ begin
     + 'FROM result_detail ' +
     'LEFT JOIN test_grup ON result_detail.TEST_CD = test_grup.kode ' +
     'LEFT JOIN grup ON test_grup.grup_id = grup.id ' +
-    'LEFT JOIN test_urut ON test_grup.kode = test_urut.kode ' +
+    'LEFT JOIN test_urut ON coalesce(nullif(regexp_replace(test_grup.kode, ''[^0-9].*$'', ''''), ''''), ''0'')::numeric = test_urut.kode ' +
     'WHERE result_detail.id IN (' + 'SELECT nomor ' + 'FROM order_header ' +
     'WHERE pasien_id = ' + intToStr(pasien_id) + ' ) ' +
     'ORDER BY result_detail.test_cd';
@@ -211,14 +211,14 @@ begin
     // ref ranges
     if QData.Active then
       QData.Active := False;
-    QData.SQL.Text := 'SELECT test_cd,GROUP_CONCAT(ref_range) ref_range ' +
+    QData.SQL.Text := 'SELECT test_cd,string_agg(ref_range, '','') ref_range ' +
       'FROM                                                                  ' +
       '(                                                                     ' +
       'SELECT DISTINCT result_detail.test_cd,result_detail.REF_RANGE         ' +
       'FROM result_detail                                                    ' +
       'LEFT JOIN test_grup ON result_detail.TEST_CD = test_grup.kode         ' +
       'LEFT JOIN grup ON test_grup.grup_id = grup.id                         ' +
-      'LEFT JOIN test_urut ON test_grup.kode = test_urut.kode                ' +
+      'LEFT JOIN test_urut ON coalesce(nullif(regexp_replace(test_grup.kode, ''[^0-9].*$'', ''''), ''''), ''0'')::numeric = test_urut.kode                ' +
       'WHERE result_detail.id IN (                                           ' +
       'SELECT nomor                                                          ' +
       'FROM order_header                                                     ' +
@@ -248,7 +248,7 @@ begin
       if QData2.Active then
         QData2.Active := False;
       QData2.ParamByName('user_profile_id').Value :=
-        UniApplication.Cookies.GetCookie('user_profile_id');
+        UniMainModule.UserProfileId;
       QData2.ParamByName('nomor').Value := leftstr(strGrd.Cells[I, 0],
         lenOrderId);
       QData2.ParamByName('test_cd').Value := strGrd.Cells[0, J];

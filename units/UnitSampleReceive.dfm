@@ -90,7 +90,7 @@ object uniSampleReceive: TuniSampleReceive
         DataField = 'sid'
         DataSource = dsSample
         TabOrder = 2
-        Color = clInfoBk
+        Color = 16512238
         ReadOnly = True
       end
       object UniLabel3: TUniLabel
@@ -111,7 +111,7 @@ object uniSampleReceive: TuniSampleReceive
         DataField = 'no_pendaftaran'
         DataSource = dsSample
         TabOrder = 4
-        Color = clInfoBk
+        Color = 16512238
         ReadOnly = True
       end
       object UniLabel4: TUniLabel
@@ -132,7 +132,7 @@ object uniSampleReceive: TuniSampleReceive
         DataField = 'tube'
         DataSource = dsSample
         TabOrder = 6
-        Color = clInfoBk
+        Color = 16512238
         ReadOnly = True
       end
       object UniLabel5: TUniLabel
@@ -153,7 +153,7 @@ object uniSampleReceive: TuniSampleReceive
         DataField = 'sid_desc'
         DataSource = dsSample
         TabOrder = 8
-        Color = clInfoBk
+        Color = 16512238
         ReadOnly = True
       end
       object UniLabel6: TUniLabel
@@ -174,7 +174,7 @@ object uniSampleReceive: TuniSampleReceive
         DataField = 'nama'
         DataSource = dsSample
         TabOrder = 10
-        Color = clInfoBk
+        Color = 16512238
         ReadOnly = True
       end
       object UniLabel7: TUniLabel
@@ -195,7 +195,7 @@ object uniSampleReceive: TuniSampleReceive
         DataField = 'tanggal_terima'
         DataSource = dsSample
         TabOrder = 12
-        Color = clInfoBk
+        Color = 16512238
         ReadOnly = True
       end
       object btnReceive: TUniButton
@@ -208,6 +208,42 @@ object uniSampleReceive: TuniSampleReceive
         Caption = 'Receive'
         TabOrder = 13
         OnClick = btnReceiveClick
+      end
+    end
+    object UniGroupBoxTests: TUniGroupBox
+      Left = 729
+      Top = 3
+      Width = 560
+      Height = 150
+      Hint = ''
+      Caption = 'Test Pemeriksaan'
+      TabOrder = 2
+      object UniDBGrid2: TUniDBGrid
+        Left = 6
+        Top = 18
+        Width = 548
+        Height = 126
+        Hint = ''
+        DataSource = dsTests
+        Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgAutoRefreshRow]
+        ReadOnly = True
+        WebOptions.Paged = False
+        WebOptions.FetchAll = True
+        EnableColumnHide = False
+        TabOrder = 1
+        Columns = <
+          item
+            FieldName = 'kode'
+            Title.Caption = 'Kode'
+            Width = 90
+            Font.Name = 'Roboto'
+          end
+          item
+            FieldName = 'nama'
+            Title.Caption = 'Nama Test'
+            Width = 440
+            Font.Name = 'Roboto'
+          end>
       end
     end
   end
@@ -275,26 +311,27 @@ object uniSampleReceive: TuniSampleReceive
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'select distinct concat(d.no_pendaftaran, tb.kode) sid,d.no_penda' +
-        'ftaran, tb.kode, CONCAT(d.no_pendaftaran,'#39'-'#39', tb.kode,'#39' '#39',tb.nam' +
-        'a) sid_desc, h.nama,'
+        'select distinct (d.no_pendaftaran || tb.kode)::varchar(64) as sid' +
+        ', d.no_pendaftaran, tb.kode,'
       
-        'concat(DATE_FORMAT(left(h.tanggal_terima,10), '#39'%d/%m/%Y'#39'),'#39' - '#39',' +
-        'h.rujukan) tanggal_terima, '
+        '(d.no_pendaftaran || '#39'-'#39' || tb.kode || '#39' '#39' || tb.nama)::varchar(2' +
+        '55) as sid_desc, h.nama,'
       
-        'CONCAT(DATE_FORMAT(h.tanggal_lahir, '#39'%d/%m/%Y'#39'),'#39' - '#39', TIMESTAMP' +
-        'DIFF(YEAR, h.tanggal_lahir, NOW()), '#39'th '#39', TIMESTAMPDIFF(MONTH, ' +
-        'h.tanggal_lahir, NOW()) % 12, '#39'bln '#39') usia,'
-      'tb.nama tube'
-      'FROM'
-      'worklist_tindakan d'
-      'LEFT JOIN test t ON t.kode = d.kd_tindakan'
-      'LEFT JOIN tubes tb ON t.tube_id = tb.id'
+        '(left(h.tanggal_terima,10) || '#39' - '#39' || h.rujukan)::varchar(255) a' +
+        's tanggal_terima,'
       
-        'LEFT JOIN worklist_header h ON d.no_pendaftaran = h.no_pendaftar' +
-        'an'
-      'WHERE'
-      'concat(d.no_pendaftaran, tb.kode) = :no_sid')
+        '(to_char(h.tanggal_lahir,'#39'DD/MM/YYYY'#39') || '#39' - '#39' || extract(year fr' +
+        'om age(current_date,h.tanggal_lahir))::int || '#39'th '#39' || (extract(mon' +
+        'th from age(current_date,h.tanggal_lahir))::int % 12) || '#39'bln '#39')::' +
+        'varchar(100) as usia,'
+      'tb.nama as tube'
+      'from worklist_tindakan d'
+      'left join test t on t.kode = d.kd_tindakan'
+      'left join tubes tb on t.tube_id = tb.id'
+      'left join worklist_header h on d.no_pendaftaran = h.no_pendaftaran'
+      
+        'where d.no_pendaftaran = left(:no_sid,12) and tb.kode = substr(:n' +
+        'o_sid,13)')
     Left = 752
     Top = 8
     ParamData = <
@@ -313,10 +350,9 @@ object uniSampleReceive: TuniSampleReceive
   object cmdRcv: TFDCommand
     Connection = UniMainModule.FDConnection1
     CommandText.Strings = (
-      'delete from sample_receive where sample_id = :sample_id ;'
       
         'insert into sample_receive (sample_id,no_pendaftaran,tube,user_i' +
-        'd) values (:sample_id,:no_pendaftaran,:tube,:user_id) ;')
+        'd) values (:sample_id,:no_pendaftaran,:tube,:user_id)')
     ParamData = <
       item
         Name = 'SAMPLE_ID'
@@ -338,13 +374,26 @@ object uniSampleReceive: TuniSampleReceive
     Left = 736
     Top = 177
   end
+  object cmdDelRcv: TFDCommand
+    Connection = UniMainModule.FDConnection1
+    CommandText.Strings = (
+      'delete from sample_receive where sample_id = :sample_id')
+    ParamData = <
+      item
+        Name = 'SAMPLE_ID'
+        ParamType = ptInput
+        Value = Null
+      end>
+    Left = 736
+    Top = 217
+  end
   object QReceiveLast: TFDQuery
     Active = True
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
         'SELECT sr.sample_id,sr.tube, sr.no_pendaftaran,h.norm,h.nama,h.r' +
-        'uangan,sr.receive_dt,u.nama user'
+        'uangan,sr.receive_dt,u.nama as "user"'
       'FROM'
       'sample_receive sr'
       
@@ -360,5 +409,27 @@ object uniSampleReceive: TuniSampleReceive
     DataSet = QReceiveLast
     Left = 656
     Top = 321
+  end
+  object QTests: TFDQuery
+    Connection = UniMainModule.FDConnection1
+    SQL.Strings = (
+      
+        'select t.kode, t.nama from worklist_tindakan d join test t on t.k' +
+        'ode = d.kd_tindakan'
+      'where d.no_pendaftaran = :no_pendaftaran'
+      'order by t.nama')
+    Left = 576
+    Top = 361
+    ParamData = <
+      item
+        Name = 'NO_PENDAFTARAN'
+        DataType = ftString
+        ParamType = ptInput
+      end>
+  end
+  object dsTests: TDataSource
+    DataSet = QTests
+    Left = 656
+    Top = 361
   end
 end

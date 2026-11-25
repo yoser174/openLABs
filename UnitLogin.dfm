@@ -1,108 +1,133 @@
 object UniLoginForm1: TUniLoginForm1
   Left = 0
   Top = 0
-  ClientHeight = 191
-  ClientWidth = 425
-  Caption = 'Login'
-  BorderStyle = bsNone
+  ClientHeight = 294
+  ClientWidth = 592
+  Caption = 'Logon'
+  Color = clWhite
+  BorderStyle = bsDialog
   OldCreateOrder = False
-  BorderIcons = [biSystemMenu]
   MonitoredKeys.Keys = <>
-  Font.Height = -16
-  Font.Name = 'Roboto'
+  Font.Height = -11
+  Font.Name = 'Tahoma'
+  OnCreate = UniLoginFormCreate
   OnAfterShow = UniLoginFormAfterShow
   PixelsPerInch = 96
-  TextHeight = 19
-  object UniButton1: TUniButton
-    Left = 8
-    Top = 151
-    Width = 113
-    Height = 29
+  TextHeight = 13
+  object imgTop: TUniImage
+    Left = 0
+    Top = 0
+    Width = 592
+    Height = 66
     Hint = ''
-    Caption = '&Batal'
-    ParentFont = False
-    Font.Height = -13
-    Font.Name = 'Roboto'
+    AutoSize = False
+  end
+  object lblProductHtml: TUniLabel
+    Left = 0
+    Top = 66
+    Width = 592
+    Height = 71
+    Hint = ''
+    AutoSize = False
+    Caption = ''
+    TextConversion = txtHTML
     TabOrder = 0
-    OnClick = UniButton1Click
+  end
+  object UniLabel1: TUniLabel
+    Left = 26
+    Top = 177
+    Width = 80
+    Height = 16
+    Hint = ''
+    Caption = 'Username'
+    ParentFont = False
+    Font.Color = 2890502
+    Font.Height = -13
+    Font.Name = 'Tahoma'
+    Font.Style = [fsBold]
+    TabOrder = 1
+  end
+  object edUser: TUniEdit
+    Left = 128
+    Top = 175
+    Width = 180
+    Height = 22
+    Hint = ''
+    Text = ''
+    ParentFont = False
+    Font.Height = -12
+    Font.Name = 'Tahoma'
+    TabOrder = 2
+    OnKeyPress = edUserKeyPress
+  end
+  object UniLabel2: TUniLabel
+    Left = 26
+    Top = 207
+    Width = 80
+    Height = 16
+    Hint = ''
+    Caption = 'Password'
+    ParentFont = False
+    Font.Color = 2890502
+    Font.Height = -13
+    Font.Name = 'Tahoma'
+    Font.Style = [fsBold]
+    TabOrder = 3
+  end
+  object edPass: TUniEdit
+    Left = 128
+    Top = 205
+    Width = 180
+    Height = 22
+    Hint = ''
+    PasswordChar = #9679
+    Text = ''
+    ParentFont = False
+    Font.Height = -12
+    Font.Name = 'Tahoma'
+    TabOrder = 4
+    OnKeyPress = edPassKeyPress
   end
   object btnLogin: TUniButton
-    Left = 310
-    Top = 151
-    Width = 107
-    Height = 29
+    Left = 400
+    Top = 246
+    Width = 86
+    Height = 27
     Hint = ''
-    Caption = 'Login'
+    Caption = 'Logon'
+    IconCls = 'x-fas fa-sign-in-alt'
+    Color = 13068827
+    ModalResult = 0
     ParentFont = False
-    Font.Height = -13
-    Font.Name = 'Roboto'
-    TabOrder = 1
+    Font.Color = clWhite
+    Font.Height = -11
+    Font.Name = 'Tahoma'
+    Font.Style = [fsBold]
+    TabOrder = 5
     Default = True
     OnClick = btnLoginClick
   end
-  object UniPanel1: TUniPanel
-    Left = 0
-    Top = 0
-    Width = 425
-    Height = 129
+  object UniButton1: TUniButton
+    Left = 494
+    Top = 246
+    Width = 82
+    Height = 27
     Hint = ''
-    Align = alTop
-    TabOrder = 2
-    BorderStyle = ubsNone
-    Caption = ''
-    object edUser: TUniEdit
-      Left = 144
-      Top = 40
-      Width = 201
-      Hint = ''
-      Text = ''
-      ParentFont = False
-      Font.Height = -13
-      Font.Name = 'Roboto'
-      TabOrder = 1
-      OnKeyPress = edUserKeyPress
-    end
-    object UniLabel1: TUniLabel
-      Left = 56
-      Top = 40
-      Width = 29
-      Height = 15
-      Hint = ''
-      Caption = 'Akun'
-      ParentFont = False
-      Font.Height = -13
-      Font.Name = 'Roboto'
-      TabOrder = 2
-    end
-    object edPass: TUniEdit
-      Left = 144
-      Top = 80
-      Width = 201
-      Hint = ''
-      PasswordChar = '*'
-      Text = ''
-      ParentFont = False
-      Font.Height = -13
-      Font.Name = 'Roboto'
-      TabOrder = 3
-      OnKeyPress = edPassKeyPress
-    end
-    object UniLabel2: TUniLabel
-      Left = 56
-      Top = 80
-      Width = 57
-      Height = 15
-      Hint = ''
-      Caption = 'Password'
-      ParentFont = False
-      Font.Height = -13
-      Font.Name = 'Roboto'
-      TabOrder = 4
-    end
+    Caption = 'Close'
+    IconCls = 'x-fas fa-times'
+    Color = 13068827
+    ModalResult = 2
+    ParentFont = False
+    Font.Color = clWhite
+    Font.Height = -11
+    Font.Name = 'Tahoma'
+    Font.Style = [fsBold]
+    TabOrder = 6
+    OnClick = UniButton1Click
   end
   object qLogin: TFDQuery
     Connection = UniMainModule.FDConnection1
-    Left = 176
-    Top = 152
+    Left = 360
+    Top = 184
   end
 end

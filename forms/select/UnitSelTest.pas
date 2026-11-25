@@ -70,8 +70,7 @@ begin
   if QTest.Active then
     QTest.Active := false;
   QTest.ParamByName('exclude_id').Value := exclude;
-  QTest.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QTest.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTest.Active := True;
 end;
 

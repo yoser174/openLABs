@@ -69,7 +69,7 @@ type
     QNotaCopyhp: TStringField;
     QNotaCopyket_tgl_selesai_date: TDateTimeField;
     QNotaCopyperujuk: TStringField;
-    QNotaCopycatatan_pasien: TMemoField;
+    QNotaCopycatatan_pasien: TStringField;
     QTmp: TFDQuery;
     pnlHeader: TUniContainerPanel;
     pnlPasien: TUniPanel;
@@ -205,6 +205,8 @@ type
     procedure ClearTestCallback(Sender: TComponent; Res: Integer);
     procedure insertLog(order_id: Integer; keterangan: string);
     procedure CekReturOrBayar;
+    procedure ResetPemeriksaanGrid;
+    procedure HandleShortcutKey(Key: Word; ACheckEnabled: Boolean);
 
   var
     // interviewArr: TSArray;
@@ -235,7 +237,8 @@ implementation
 uses
   MainModule, uniGUIApplication, UnitCariPasien, UnitBayar,
   UnitPasienBaru, UnitTanggalSelesai, ServerModule, UnitReportDisplay, UnitQz,
-  UnitFotoPasien, UnitUtils, UnitFOStatus, UnitPasien, UnitCariDokter;
+  UnitFotoPasien, UnitUtils, UnitFOStatus, UnitPasien, UnitCariDokter,
+  UnitPasienService, UnitOrderService;
 
 procedure TfrmFODaftar.CekReturOrBayar;
 var
@@ -275,16 +278,60 @@ begin
     cmdLogging.Active := False;
   cmdLogging.ParamByName('order_header_id').Value := order_id;
   cmdLogging.ParamByName('order_status_id').Value := 1;
-  cmdLogging.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
+  cmdLogging.ParamByName('user_id').Value := UniMainModule.UserIdInt;
   cmdLogging.ParamByName('keterangan').Value := keterangan;
   cmdLogging.Execute();
 end;
 
-procedure getPasienHistori;
+procedure TfrmFODaftar.ResetPemeriksaanGrid;
 var
-  tgl_histori, hasil: string;
-  LDestNode: TUniTreeNode;
+  I, J: Integer;
+begin
+  for I := 0 to GrdPemeriksaan.rowcount - 1 do
+    for J := 0 to GrdPemeriksaan.ColCount - 1 do
+      GrdPemeriksaan.Cells[J, I] := '';
+
+  GrdPemeriksaan.ColCount := 4;
+  GrdPemeriksaan.rowcount := 2;
+  GrdPemeriksaan.Cells[0, 0] := 'Kode';
+  GrdPemeriksaan.Cells[1, 0] := 'Pemeriksaan';
+  GrdPemeriksaan.Cells[2, 0] := 'Harga';
+  GrdPemeriksaan.Cells[3, 0] := 'Cito';
+  GrdPemeriksaan.ColWidths[0] := 100;
+  GrdPemeriksaan.ColWidths[1] := 300;
+  GrdPemeriksaan.ColWidths[2] := 100;
+  GrdPemeriksaan.ColWidths[3] := 50;
+end;
+
+procedure TfrmFODaftar.HandleShortcutKey(Key: Word; ACheckEnabled: Boolean);
+begin
+  if Key = VK_ESCAPE then
+    Close
+  else if (Key = VK_F1) and ((not ACheckEnabled) or btnCariPasien.Enabled) then
+    btnCariPasienClick(self)
+  else if Key = VK_F2 then
+    btnCariDokterClick(self)
+  else if Key = VK_F3 then
+    edTestClick(self)
+  else if Key = VK_F4 then
+    btnDetailClick(self)
+  else if (Key = VK_F5) or (Key = VK_DELETE) then
+    btnDeleteClick(self)
+  else if Key = VK_F6 then
+    btnDiscountClick(self)
+  else if (Key = VK_F7) and ((not ACheckEnabled) or btnBayar.Enabled) then
+    btnBayarClick(self)
+  else if Key = VK_F8 then
+    btnClearClick(self)
+  else if Key = VK_F9 then
+    btnNoRegClick(self)
+  else if Key = VK_F11 then
+    btnEditPasienClick(self)
+  else if Key = VK_F12 then
+    btnTglSelesaiClick(self);
+end;
+
+procedure getPasienHistori;
 begin
   frmFODaftar.pcPasien.Pages[0].TabVisible := True;
   frmFODaftar.pcPasien.Pages[1].TabVisible := True;
@@ -302,51 +349,7 @@ begin
   frmFODaftar.mmCatatanPasien.Lines.Text := frmFODaftar.QPasien.FieldByName
     ('catatan').AsString;
 
-  // histori
-  if frmFODaftar.QPasien.Active then
-    frmFODaftar.QPasien.Active := False;
-  frmFODaftar.QPasien.SQL.Text :=
-    'select oh.id,od.id as detail_id,t.nama, od.hasil, od.flg_valid,left(oh.tanggal,16) tanggal,oh.catatan from order_header oh, order_detail od, test t where t.ada_hasil='
-    + QuotedStr('Y') +
-    ' and oh.id = od.header_id and od.test_id = t.id and oh.flgBatal=' +
-    QuotedStr('N') + ' and oh.pasien_id = ' +
-    QuotedStr(frmFODaftar.edPasienId.Text) +
-    ' and left(oh.tanggal,10) < left(now(),10) order by oh.tanggal desc ';
-  frmFODaftar.QPasien.Active := True;
-  // tgl_histori := frmFODaftar.QPasien.FieldByName('tanggal').AsString;
-
-  // add
-  frmFODaftar.QPasien.First;
-  tgl_histori := '';
-  frmFODaftar.tvHistori.Items.Clear;
-  while not frmFODaftar.QPasien.Eof do
-  begin
-    if tgl_histori <> frmFODaftar.QPasien.FieldByName('tanggal').AsString then
-    begin
-      frmFODaftar.tvHistori.Items.Add(nil,
-        frmFODaftar.QPasien.FieldByName('tanggal').AsString);
-      tgl_histori := frmFODaftar.QPasien.FieldByName('tanggal').AsString;
-    end;
-
-    frmFODaftar.QPasien.Next;
-  end;
-  frmFODaftar.QPasien.First;
-  while not frmFODaftar.QPasien.Eof do
-  begin
-    LDestNode := FindRootNode(frmFODaftar.QPasien.FieldByName('tanggal')
-      .AsString, frmFODaftar.tvHistori);
-    if LDestNode <> nil then
-    begin
-      if frmFODaftar.QPasien.FieldByName('flg_valid').AsString = 'Y' then
-        hasil := frmFODaftar.QPasien.FieldByName('hasil').AsString
-      else
-        hasil := 'Validasi';
-    end;
-    frmFODaftar.tvHistori.Items.AddChild(LDestNode,
-      frmFODaftar.QPasien.FieldByName('nama').AsString + ' : ' + hasil);
-    frmFODaftar.QPasien.Next;
-
-  end;
+  LoadPatientHistoryTree(frmFODaftar.edPasienId.Text, frmFODaftar.tvHistori);
 end;
 
 function checkInterviewKosong: boolean;
@@ -415,8 +418,6 @@ begin
 end;
 
 procedure clear_fields();
-var
-  I, J: Integer;
 begin
   frmFODaftar.edDokter.Text := '-';
   frmFODaftar.edSubTotal.Text := '0';
@@ -435,31 +436,13 @@ begin
   frmFODaftar.edHp.Clear;
   frmFODaftar.edPatientID.Clear;
 
-  // memo
-  // frmFODaftar.mmCatatanPasien.Clear;
   frmFODaftar.mmInternalNote.Clear;
 
   if frmFODaftar.QTest.Active then
     frmFODaftar.QTest.Active := False;
   frmFODaftar.QTest.Active := True;
 
-  for I := 0 to frmFODaftar.GrdPemeriksaan.rowcount do
-  begin
-    for J := 0 to frmFODaftar.GrdPemeriksaan.ColCount do
-      frmFODaftar.GrdPemeriksaan.Cells[J, I] := '';
-  end;
-
-  frmFODaftar.GrdPemeriksaan.ColCount := 4;
-  frmFODaftar.GrdPemeriksaan.rowcount := 2;
-  frmFODaftar.GrdPemeriksaan.Cells[0, 0] := 'Kode';
-  frmFODaftar.GrdPemeriksaan.Cells[1, 0] := 'Pemeriksaan';
-  frmFODaftar.GrdPemeriksaan.Cells[2, 0] := 'Harga';
-  frmFODaftar.GrdPemeriksaan.Cells[3, 0] := 'Cito';
-  frmFODaftar.GrdPemeriksaan.ColWidths[0] := 100;
-  frmFODaftar.GrdPemeriksaan.ColWidths[1] := 300;
-  frmFODaftar.GrdPemeriksaan.ColWidths[2] := 100;
-  frmFODaftar.GrdPemeriksaan.ColWidths[3] := 50;
-
+  frmFODaftar.ResetPemeriksaanGrid;
 end;
 
 procedure calculate_total();
@@ -548,7 +531,7 @@ begin
   if frmFODaftar.QCheckTest.Active then
     frmFODaftar.QCheckTest.Active := False;
   frmFODaftar.QCheckTest.SQL.Text :=
-    ' SELECT harga.id,IFNULL(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
+    ' SELECT harga.id,COALESCE(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
     + ' test_id = ' + QuotedStr(frmFODaftar.QTest.FieldByName('id').AsString) +
     ' AND tipe_pasien.id = ' + tipe_pasien_id + '  AND urgency.id = 1';
 
@@ -771,26 +754,7 @@ end;
 procedure TfrmFODaftar.edPatientIDKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    btnCariPasienClick(self);
-  if Key = VK_F2 then
-    btnCariDokterClick(self);
-  if Key = VK_F3 then
-    edTestClick(self);
-  if Key = VK_F4 then
-    btnDetailClick(self);
-  if (Key = VK_F5) or (Key = VK_DELETE) then
-    btnDeleteClick(self);
-  if Key = VK_F6 then
-    btnDiscountClick(self);
-  if Key = VK_F7 then
-    btnBayarClick(self);
-  if Key = VK_F8 then
-    btnClearClick(self);
-  if Key = VK_F9 then
-    btnNoRegClick(self);
-  if Key = VK_ESCAPE then
-    frmFODaftar.Close;
+  HandleShortcutKey(Key, False);
 end;
 
 procedure TfrmFODaftar.GrdPemeriksaanDrawCell(Sender: TObject;
@@ -862,35 +826,13 @@ end;
 procedure TfrmFODaftar.uniDBGridKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    btnCariPasienClick(self);
-  if Key = VK_F2 then
-    btnCariDokterClick(self);
-  if Key = VK_F3 then
-    edTestClick(self);
-  if Key = VK_F4 then
-    btnDetailClick(self);
-  if (Key = VK_F5) or (Key = VK_DELETE) then
-    btnDeleteClick(self);
-  if Key = VK_F6 then
-    btnDiscountClick(self);
-  if Key = VK_F7 then
-    btnBayarClick(self);
-  if Key = VK_F8 then
-    btnClearClick(self);
-  if Key = VK_F9 then
-    btnNoRegClick(self);
-  if Key = VK_ESCAPE then
-    frmFODaftar.Close;
-
+  HandleShortcutKey(Key, False);
   if Key = VK_RETURN then
     AddTest();
-
 end;
 
 procedure TfrmFODaftar.btnClearClick(Sender: TObject);
 var
-  I, J: Integer;
   thn, bln, tgl, jam, menit, detik, ms: Word;
 begin
   decodetime(Now, jam, menit, detik, ms);
@@ -901,7 +843,6 @@ begin
   edTotal.Text := '0';
 
   // pasien
-
   imFotoPasien.Picture.LoadFromFile(UniServerModule.FilesFolderPath +
     'foto-kosong.jpg');
   pcPasien.Pages[1].TabVisible := False;
@@ -941,25 +882,9 @@ begin
   cbPaket.Text := '';
 
   // test
-  for I := 0 to GrdPemeriksaan.rowcount do
-  begin
-    for J := 0 to GrdPemeriksaan.ColCount do
-      GrdPemeriksaan.Cells[J, I] := '';
-  end;
+  ResetPemeriksaanGrid;
   loadInterview;
 
-  GrdPemeriksaan.ColCount := 4;
-  GrdPemeriksaan.rowcount := 2;
-  GrdPemeriksaan.Cells[0, 0] := 'Kode';
-  GrdPemeriksaan.Cells[1, 0] := 'Pemeriksaan';
-  GrdPemeriksaan.Cells[2, 0] := 'Harga';
-  GrdPemeriksaan.Cells[3, 0] := 'Cito';
-  GrdPemeriksaan.ColWidths[0] := 100;
-  GrdPemeriksaan.ColWidths[1] := 300;
-  GrdPemeriksaan.ColWidths[2] := 100;
-  GrdPemeriksaan.ColWidths[3] := 50;
-
-  // pnlSumary.Height := 90;
   lblUangMuka.Visible := False;
   edUangMuka.Visible := False;
 
@@ -968,7 +893,6 @@ begin
   else
     decodedatetime(Now(), thn, bln, tgl, jam, menit, detik, ms);
   dtJanjiHasil.DateTime := encodedatetime(thn, bln, tgl, 16, 0, 0, 0);
-
 end;
 
 procedure TfrmFODaftar.btnDetailClick(Sender: TObject);
@@ -1138,101 +1062,9 @@ begin
 end;
 
 procedure TfrmFODaftar.btnEditPasienClick(Sender: TObject);
-var
-  blob: TStream;
-  Bmp: TBitmap;
-  Jpg: TJPEGImage;
 begin
   if edPasienId.Text <> '' then
-  begin
-    frmPasienBaru.call_form := 'pendaftaran';
-    if QEditPasien.Active then
-      QEditPasien.Active := False;
-    QEditPasien.SQL.Text :=
-      'select p.*,k.nama as kelamin_nama,pf.nama as pf_nama, ag.nama agama, ';
-    QEditPasien.SQL.Text := QEditPasien.SQL.Text +
-      'TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ) as th,TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12 as bl,FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 ) as hr ';
-    QEditPasien.SQL.Text := QEditPasien.SQL.Text +
-      ' from  pasien p, jenis_kelamin k, prefix pf, agama ag where p.id = ' +
-      edPasienId.Text +
-      ' and p.jenis_kelamin_id = k.id and p.prefix_id = pf.id and p.agama_id = ag.id   ';
-
-    // ShowMessage(QEditPasien.SQL.Text);
-
-    QEditPasien.Active := True;
-
-    frmPasienBaru.pasien_id := QEditPasien.FieldByName('id').AsString;
-    frmPasienBaru.edNama.Text := QEditPasien.FieldByName('nama').AsString;
-    frmPasienBaru.edTelepon.Text := QEditPasien.FieldByName('telepon').AsString;
-    frmPasienBaru.edHp.Text := QEditPasien.FieldByName('hp').AsString;
-    frmPasienBaru.edEmail.Text := QEditPasien.FieldByName('email').AsString;
-    frmPasienBaru.edNoKTP.Text := QEditPasien.FieldByName('no_ktp').AsString;
-    frmPasienBaru.memoAlamat.Lines.Text :=
-      QEditPasien.FieldByName('alamat').AsString;
-    frmPasienBaru.edGoldar.Text := QEditPasien.FieldByName('gol_darah')
-      .AsString;
-    frmPasienBaru.edRhesus.Text := QEditPasien.FieldByName('rhesus').AsString;
-    frmPasienBaru.edTglLahir.DateTime := QEditPasien.FieldByName
-      ('tanggal_lahir').AsDateTime;
-
-    frmPasienBaru.edThn.Text := QEditPasien.FieldByName('th').AsString;
-    frmPasienBaru.edBln.Text := QEditPasien.FieldByName('bl').AsString;
-    frmPasienBaru.edHr.Text := QEditPasien.FieldByName('hr').AsString;
-
-    // agama
-    frmPasienBaru.QAgama.Open;
-    frmPasienBaru.QWilayah.Open;
-
-    // foto
-    if frmPasienBaru.QFoto.Active then
-      frmPasienBaru.QFoto.Active := False;
-    frmPasienBaru.QFoto.Params.Clear;
-    frmPasienBaru.QFoto.Params.Add.Name := 'pasien_id';
-    frmPasienBaru.QFoto.SQL.Text :=
-      'select photo from pasien_photo where pasien_id = :pasien_id ';
-    frmPasienBaru.QFoto.ParamByName('pasien_id').Value :=
-      QEditPasien.FieldByName('id').AsString;
-    frmPasienBaru.QFoto.Active := True;
-
-    if frmPasienBaru.QFoto.RecordCount > 0 then
-    begin
-      Bmp := TBitmap.Create;
-      blob := frmPasienBaru.QFoto.CreateBlobStream
-        (frmPasienBaru.QFoto.FieldByName('photo'), bmRead);
-      try
-        Jpg := TJPEGImage.Create;
-        try
-          Jpg.LoadFromStream(blob);
-          Bmp.Assign(Jpg);
-          frmPasienBaru.imFoto.Assign(Bmp);
-        finally
-          Jpg.Free;
-        end;
-      finally
-        blob.Free;
-      end;
-      Bmp.Free;
-    end;
-
-    frmPasienBaru.mmCatatan.Lines.Text :=
-      QEditPasien.FieldByName('catatan').AsString;
-
-    if frmPasienBaru.QPrefik.Active then
-      frmPasienBaru.QPrefik.Active := False;
-    frmPasienBaru.QPrefik.Active := True;
-    if frmPasienBaru.QKelamin.Active then
-      frmPasienBaru.QKelamin.Active := False;
-    frmPasienBaru.QKelamin.Active := True;
-
-    frmPasienBaru.pf_nama := QEditPasien.FieldByName('pf_nama').AsString;
-    frmPasienBaru.kelamin_nama := QEditPasien.FieldByName
-      ('kelamin_nama').AsString;
-    frmPasienBaru.agama_nama := QEditPasien.FieldByName('agama').AsString;
-    frmPasienBaru.wilayah_nama := QEditPasien.FieldByName('wilayah').AsString;
-
-    frmPasienBaru.ShowModal();
-
-  end
+    frmPasienBaru.LoadPatientForEdit(edPasienId.Text, 'pendaftaran')
   else
   begin
     showMessage('Pilih dulu pasien yang ingin di edit. (F1)');
@@ -1302,24 +1134,7 @@ begin
       mId := QPTerakhir.FieldByName('mId').AsString;
       if mId <> '' then
       begin
-
-        for I := 0 to frmFODaftar.GrdPemeriksaan.rowcount do
-        begin
-          for J := 0 to frmFODaftar.GrdPemeriksaan.ColCount do
-            frmFODaftar.GrdPemeriksaan.Cells[J, I] := '';
-
-        end;
-
-        frmFODaftar.GrdPemeriksaan.ColCount := 4;
-        frmFODaftar.GrdPemeriksaan.rowcount := 2;
-        frmFODaftar.GrdPemeriksaan.Cells[0, 0] := 'Kode';
-        frmFODaftar.GrdPemeriksaan.Cells[1, 0] := 'Pemeriksaan';
-        frmFODaftar.GrdPemeriksaan.Cells[2, 0] := 'Harga';
-        frmFODaftar.GrdPemeriksaan.Cells[3, 0] := 'Cito';
-        frmFODaftar.GrdPemeriksaan.ColWidths[0] := 100;
-        frmFODaftar.GrdPemeriksaan.ColWidths[1] := 300;
-        frmFODaftar.GrdPemeriksaan.ColWidths[2] := 100;
-        frmFODaftar.GrdPemeriksaan.ColWidths[3] := 50;
+        ResetPemeriksaanGrid;
 
         if QPTerakhir.Active then
           QPTerakhir.Active := False;
@@ -1406,7 +1221,7 @@ end;
 
 procedure TfrmFODaftar.btnUpdateClick(Sender: TObject);
 var
-  I: Integer;
+  DeliveryOpts: array [0 .. 4] of TDeliveryOption;
 begin
   if call_form = 'fo_status' then
   begin
@@ -1466,92 +1281,38 @@ begin
           formatdatetime('c', dtJanjiHasil.DateTime) + ']');
       end;
 
-      // // email
-      if frmFODaftar.cbHasilEmail.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'email';
-        FDcmd.ParamByName('data').Value := frmFODaftar.edHasilEmail.Text;
-        FDcmd.Execute();
-        // log
-        insertLog(StrToInt(order_id), 'update email [' +
-          frmFODaftar.edHasilEmail.Text + ']');
-      end;
+      DeliveryOpts[0].Enabled := frmFODaftar.cbHasilEmail.Checked;
+      DeliveryOpts[0].Metode := 'email';
+      DeliveryOpts[0].Data := frmFODaftar.edHasilEmail.Text;
+      DeliveryOpts[0].LogText := 'update email [' +
+        frmFODaftar.edHasilEmail.Text + ']';
 
-      // whatsapp
-      if frmFODaftar.cbHasilWa.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'whatsapp';
-        FDcmd.ParamByName('data').Value := frmFODaftar.edHasilWa.Text;
-        FDcmd.Execute();
-        // log
-        insertLog(StrToInt(order_id), 'update whatsapp [' +
-          frmFODaftar.edHasilWa.Text + ']');
-      end;
+      DeliveryOpts[1].Enabled := frmFODaftar.cbHasilWa.Checked;
+      DeliveryOpts[1].Metode := 'whatsapp';
+      DeliveryOpts[1].Data := frmFODaftar.edHasilWa.Text;
+      DeliveryOpts[1].LogText := 'update whatsapp [' +
+        frmFODaftar.edHasilWa.Text + ']';
 
-      // ambil sendiri
-      if frmFODaftar.cbHasilAmbil.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'ambil';
-        FDcmd.ParamByName('data').Value := '';
-        FDcmd.Execute();
-        // log
-        insertLog(StrToInt(order_id), 'update ambil [True]');
-      end;
+      DeliveryOpts[2].Enabled := frmFODaftar.cbHasilAmbil.Checked;
+      DeliveryOpts[2].Metode := 'ambil';
+      DeliveryOpts[2].Data := '';
+      DeliveryOpts[2].LogText := 'update ambil [True]';
 
-      // perujuk
-      if frmFODaftar.cbKirimPerujuk.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'perujuk';
-        FDcmd.ParamByName('data').Value := frmFODaftar.edDokter.Text;
-        FDcmd.Execute();
-        // log
-        insertLog(StrToInt(order_id), 'update perujuk [' + edDokter.Text + ']');
-      end;
+      DeliveryOpts[3].Enabled := frmFODaftar.cbKirimPerujuk.Checked;
+      DeliveryOpts[3].Metode := 'perujuk';
+      DeliveryOpts[3].Data := frmFODaftar.edDokter.Text;
+      DeliveryOpts[3].LogText := 'update perujuk [' + edDokter.Text + ']';
 
-      // rumah
-      if frmFODaftar.cbKirimRumah.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'rumah';
-        FDcmd.ParamByName('data').Value := '';
-        FDcmd.Execute();
-        // log
-        insertLog(StrToInt(order_id), 'update rumah [' + edDokter.Text + ']');
-      end;
+      DeliveryOpts[4].Enabled := frmFODaftar.cbKirimRumah.Checked;
+      DeliveryOpts[4].Metode := 'rumah';
+      DeliveryOpts[4].Data := '';
+      DeliveryOpts[4].LogText := 'update rumah [' + edDokter.Text + ']';
+
+      SaveOrderDeliveryOptions(FDcmd, StrToInt(order_id), DeliveryOpts,
+        procedure(AMsg: string)
+        begin
+          insertLog(StrToInt(order_id), AMsg);
+        end);
 
       // pasien
       if edPasienId.Text <> '' then
@@ -1576,7 +1337,7 @@ begin
         FDcmd.Params.Add.Name := 'header_id';
         FDcmd.ParamByName('header_id').Value := order_id;
         FDcmd.Params.Add.Name := 'dokter_id';
-        FDcmd.ParamByName('dokter_id').Value := edPasienId.Text;
+        FDcmd.ParamByName('dokter_id').Value := edDokterId.Text;
         FDcmd.CommandText.Text :=
           'update order_header set dokter_id = :dokter_id where id = :header_id ';
         FDcmd.Execute();
@@ -1586,31 +1347,13 @@ begin
       end;
 
       // interview
-      for I := 1 to frmFODaftar.grdInterview.rowcount do
-      begin
-        if frmFODaftar.grdInterview.Cells[0, I] <> '' then
+      SaveOrderInterviews(FDcmd, StrToInt(order_id), frmFODaftar.grdInterview,
+        UniMainModule.UserId,
+        procedure(AMsg: string)
         begin
-          FDcmd.Params.Clear;
-          FDcmd.Params.Add.Name := 'header_id';
-          FDcmd.ParamByName('header_id').Value := order_id;
-          FDcmd.Params.Add.Name := 'pertanyaan';
-          FDcmd.Params.Add.Name := 'jawaban';
-          FDcmd.Params.Add.Name := 'user_id';
-          FDcmd.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-            ('UserId');
-          FDcmd.CommandText.Text :=
-            'INSERT INTO order_interview (header_id,pertanyaan,jawaban,user_id) VALUES (:header_id,:pertanyaan,:jawaban,:user_id)';
-          FDcmd.ParamByName('pertanyaan').Value :=
-            frmFODaftar.grdInterview.Cells[0, I];
-          FDcmd.ParamByName('jawaban').Value :=
-            frmFODaftar.grdInterview.Cells[1, I];
-          FDcmd.Execute();
-          // log
-          insertLog(StrToInt(order_id), 'update interview [' +
-            frmFODaftar.grdInterview.Cells[0, I] + '] [' +
-            frmFODaftar.grdInterview.Cells[1, I] + ']');
-        end;
-      end;
+          insertLog(StrToInt(order_id), AMsg);
+        end);
+
       UniMainModule.FDConnection1.Commit;
       showMessage('Update sukses.');
 
@@ -1632,30 +1375,7 @@ begin
     AddTest();
     cbTest.Text := '';
   end;
-  if (Key = VK_F1) and btnCariPasien.Enabled then
-    btnCariPasienClick(self);
-  if Key = VK_F2 then
-    btnCariDokterClick(self);
-  if Key = VK_F3 then
-    edTestClick(self);
-  if Key = VK_F4 then
-    btnDetailClick(self);
-  if (Key = VK_F5) or (Key = VK_DELETE) then
-    btnDeleteClick(self);
-  if Key = VK_F6 then
-    btnDiscountClick(self);
-  if (Key = VK_F7) and btnBayar.Enabled then
-    btnBayarClick(self);
-  if Key = VK_F8 then
-    btnClearClick(self);
-  if Key = VK_F9 then
-    btnNoRegClick(self);
-  if Key = VK_F11 then
-    btnEditPasienClick(self);
-  if Key = VK_F12 then
-    btnTglSelesaiClick(self);
-  if Key = VK_ESCAPE then
-    frmFODaftar.Close;
+  HandleShortcutKey(Key, True);
 end;
 
 procedure TfrmFODaftar.cbTipePasienChangeValue(Sender: TObject);
@@ -1709,7 +1429,7 @@ end;
 
 procedure TfrmFODaftar.cbPaketSelect(Sender: TObject);
 var
-  I, J: Integer;
+  I: Integer;
   fTotal: Currency;
   tmpStr: String;
   formatSettings: TFormatSettings;
@@ -1717,23 +1437,7 @@ begin
   ShowMask('Loading');
   UniSession.Synchronize();
 
-  for I := 0 to frmFODaftar.GrdPemeriksaan.rowcount do
-  begin
-    for J := 0 to frmFODaftar.GrdPemeriksaan.ColCount do
-      frmFODaftar.GrdPemeriksaan.Cells[J, I] := '';
-
-  end;
-
-  frmFODaftar.GrdPemeriksaan.ColCount := 4;
-  frmFODaftar.GrdPemeriksaan.rowcount := 2;
-  frmFODaftar.GrdPemeriksaan.Cells[0, 0] := 'Kode';
-  frmFODaftar.GrdPemeriksaan.Cells[1, 0] := 'Pemeriksaan';
-  frmFODaftar.GrdPemeriksaan.Cells[2, 0] := 'Harga';
-  frmFODaftar.GrdPemeriksaan.Cells[3, 0] := 'Cito';
-  frmFODaftar.GrdPemeriksaan.ColWidths[0] := 100;
-  frmFODaftar.GrdPemeriksaan.ColWidths[1] := 300;
-  frmFODaftar.GrdPemeriksaan.ColWidths[2] := 100;
-  frmFODaftar.GrdPemeriksaan.ColWidths[3] := 50;
+  ResetPemeriksaanGrid;
 
   if QPaketDetail.Active then
     QPaketDetail.Active := False;
@@ -1812,16 +1516,12 @@ end;
 
 procedure TfrmFODaftar.UniFormBeforeShow(Sender: TObject);
 var
-  blob: TStream;
-  Bmp: TBitmap;
-  Jpg: TJPEGImage;
   thn, bln, tgl, jam, menit, detik, ms: Word;
 begin
   // QTipePasien.Open;
   if QTipePasien.Active then
     QTipePasien.Active := False;
-  QTipePasien.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+  QTipePasien.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTipePasien.Active := True;
 
   decodetime(Now, jam, menit, detik, ms);
@@ -1866,11 +1566,11 @@ begin
     QPasien.Params.Add.Name := 'id';
     QPasien.SQL.Text :=
       'SELECT p.id,p.noreg,p.nama,p.jenis_kelamin_id,jk.nama kelamin,p.alamat,p.telepon,p.hp,'
-      + 'CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),' +
+      + 'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,' +
       QuotedStr(' th ') +
-      ',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,' +
+      ',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,' +
       QuotedStr(' bl ') +
-      ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur '
+      ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )) as umur '
       + 'FROM order_header oh LEFT JOIN pasien p on oh.pasien_id = p.id ' +
       'LEFT JOIN jenis_kelamin jk ON p.jenis_kelamin_id = jk.id WHERE oh.id = :id';
     QPasien.ParamByName('id').Value := order_id;
@@ -1896,23 +1596,7 @@ begin
     QPasien.ParamByName('id').Value := pasien_id;
     QPasien.Active := True;
     if QPasien.RecordCount > 0 then
-    begin
-      Bmp := TBitmap.Create;
-      blob := QPasien.CreateBlobStream(QPasien.FieldByName('photo'), bmRead);
-      try
-        Jpg := TJPEGImage.Create;
-        try
-          Jpg.LoadFromStream(blob);
-          Bmp.Assign(Jpg);
-          imFotoPasien.Assign(Bmp);
-        finally
-          Jpg.Free;
-        end;
-      finally
-        blob.Free;
-      end;
-      Bmp.Free;
-    end;
+      LoadJpegBlobToImage(QPasien.FieldByName('photo'), QPasien, imFotoPasien);
 
     // order demog
     if QOrder.Active then
@@ -1939,7 +1623,7 @@ begin
     edTotal.Text := FormatFloat('#,##0.00',
       StrToFloat(QOrder.FieldByName('total').AsString));
     mmInternalNote.Lines.Text := QOrder.FieldByName('catatan').AsString;
-    if QOrder.FieldByName('tgl_ambil_hasil').AsString > '0000-00-00 00:00:00'
+    if not QOrder.FieldByName('tgl_ambil_hasil').IsNull
     then
     begin
       cbJanjiHasil.Checked := True;
@@ -1988,7 +1672,7 @@ begin
     QOrder.Params.Add.Name := 'id';
     QOrder.SQL.Clear;
     QOrder.SQL.Text :=
-      'SELECT IFNULL(SUM(jumlah),0) jumlah FROM pembayaran WHERE order_header_id = :id ';
+      'SELECT COALESCE(SUM(jumlah),0) jumlah FROM pembayaran WHERE order_header_id = :id ';
     QOrder.ParamByName('id').Value := order_id;
     QOrder.Active := True;
     lblUangMuka.Visible := True;
@@ -2103,70 +1787,25 @@ begin
   GrdPemeriksaan.ColWidths[3] := 50;
 
   // database
-  // QTest.Open();
   if QTest.Active then
     QTest.Active := False;
-  QTest.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QTest.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTest.Active := True;
 
   if QTipeSample.Active then
     QTipeSample.Active := False;
-  QTipeSample.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
   QTipeSample.Active := True;
-
-  // QTipePasien.Open();
-  // QTipeHasil.Open();
-  // QCito.Open();
-  // QAsal.Open();
-  // qAnsuransi.Open();
-  // qRuangan.Open();
-  // QPaket.Open();
 
   if QPaket.Active then
     QPaket.Active := False;
-  QPaket.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QPaket.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QPaket.Active := True;
-  // QPerujuk.Open();
-  // uniDBGrid.SetFocus;
-
 end;
 
 procedure TfrmFODaftar.UniFormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_ESCAPE then
-    Close;
-  if (Key = VK_F1) and btnCariPasien.Enabled then
-    btnCariPasienClick(self);
-  if Key = VK_F2 then
-    btnCariDokterClick(self);
-  if Key = VK_F3 then
-    edTestClick(self);
-  if Key = VK_F4 then
-    btnDetailClick(self);
-  if (Key = VK_F5) or (Key = VK_DELETE) then
-    btnDeleteClick(self);
-  if Key = VK_F6 then
-    btnDiscountClick(self);
-  if (Key = VK_F7) and btnBayar.Enabled then
-    btnBayarClick(self);
-  if Key = VK_F8 then
-    btnClearClick(self);
-  if Key = VK_F9 then
-    btnNoRegClick(self);
-  if Key = VK_F11 then
-    btnEditPasienClick(self);
-  if Key = VK_F12 then
-    btnTglSelesaiClick(self);
-
-  if (Key = VK_DOWN) or (Key = VK_UP) then
-  begin
-    // uniDBGrid.SetFocus;
-  end;
-
+  HandleShortcutKey(Key, True);
 end;
 
 procedure TfrmFODaftar.DeleteTestCallback(Sender: TComponent; Res: Integer);
@@ -2174,36 +1813,16 @@ begin
   case Res of
     mrYes:
       DeleteRow(GrdPemeriksaan.Row, GrdPemeriksaan);
-    // mrNo : UniMemo1.Lines.Add('DResult: NO');
   end;
 end;
 
 procedure TfrmFODaftar.ClearTestCallback(Sender: TComponent; Res: Integer);
-var
-  I, J: Integer;
 begin
   case Res of
     mrOK:
       begin
-        // test
-        for I := 0 to GrdPemeriksaan.rowcount do
-        begin
-          for J := 0 to GrdPemeriksaan.ColCount do
-            GrdPemeriksaan.Cells[J, I] := '';
-        end;
+        ResetPemeriksaanGrid;
         loadInterview;
-
-        GrdPemeriksaan.ColCount := 4;
-        GrdPemeriksaan.rowcount := 2;
-        GrdPemeriksaan.Cells[0, 0] := 'Kode';
-        GrdPemeriksaan.Cells[1, 0] := 'Pemeriksaan';
-        GrdPemeriksaan.Cells[2, 0] := 'Harga';
-        GrdPemeriksaan.Cells[3, 0] := 'Cito';
-        GrdPemeriksaan.ColWidths[0] := 100;
-        GrdPemeriksaan.ColWidths[1] := 300;
-        GrdPemeriksaan.ColWidths[2] := 100;
-        GrdPemeriksaan.ColWidths[3] := 50;
-
         calculate_total();
       end
   end;

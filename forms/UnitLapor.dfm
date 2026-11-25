@@ -214,25 +214,25 @@ object frmLapor: TfrmLapor
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'SELECT DISTINCT `result_detail`.`ID` AS `nomor`,`pasien`.`nama` ' +
-        'AS `nama_pasien`,`asal_pasien`.`nama` AS `asal`,`dokter`.`nama` ' +
-        'AS `dokter`'
-      'FROM `result_detail`'
+        'SELECT DISTINCT result_detail.ID AS nomor,pasien.nama ' +
+        'AS nama_pasien,asal_pasien.nama AS asal,dokter.nama ' +
+        'AS dokter'
+      'FROM result_detail'
       
-        'LEFT JOIN `order_header` ON `result_detail`.`ID` = `order_header' +
-        '`.`nomor`'
-      'LEFT JOIN `pasien` ON `order_header`.`pasien_id` = `pasien`.`id`'
+        'LEFT JOIN order_header ON result_detail.ID = order_header' +
+        '.nomor'
+      'LEFT JOIN pasien ON order_header.pasien_id = pasien.id'
       
-        'LEFT JOIN `asal_pasien` ON `order_header`.`asal_pasien_id` = `as' +
-        'al_pasien`.`id`'
-      'LEFT JOIN `dokter` ON `order_header`.`dokter_id` = `dokter`.`id`'
+        'LEFT JOIN asal_pasien ON order_header.asal_pasien_id = as' +
+        'al_pasien.id'
+      'LEFT JOIN dokter ON order_header.dokter_id = dokter.id'
       
-        'WHERE ISNULL(`result_detail`.`lapor_waktu`) AND ISNULL(`result_d' +
-        'etail`.`lapor_user`) '
+        'WHERE result_detail.lapor_waktu IS NULL AND result_d' +
+        'etail.lapor_user IS NULL '
       
-        'AND `result_detail`.`FLAG` in ('#39'KRITIS HIGH'#39','#39'KRITIS LOW'#39','#39'KRITI' +
+        'AND result_detail.FLAG in ('#39'KRITIS HIGH'#39','#39'KRITIS LOW'#39','#39'KRITI' +
         'S'#39') '
-      'AND `result_detail`.`id` = :nomor')
+      'AND result_detail.id = :nomor')
     Left = 310
     Top = 24
     ParamData = <
@@ -252,27 +252,27 @@ object frmLapor: TfrmLapor
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'SELECT `result_detail`.`ID` AS `nomor`,`pasien`.`nama` AS `nama_' +
-        'pasien`,`asal_pasien`.`nama` AS `asal`,`dokter`.`nama` AS `dokte' +
-        'r`,`result_detail`.`TEST_NM` AS `test`,`result_detail`.`RESULT_V' +
-        'ALUE` AS `hasil`,`result_detail`.`TEST_CD` AS `test_code`, CONCA' +
-        'T(`result_detail`.`ID`,`result_detail`.`TEST_CD`) AS `ID`'
-      'FROM `result_detail`'
+        'SELECT result_detail.ID AS nomor,pasien.nama AS nama_' +
+        'pasien,asal_pasien.nama AS asal,dokter.nama AS dokte' +
+        'r,result_detail.TEST_NM AS test,result_detail.RESULT_V' +
+        'ALUE AS hasil,result_detail.TEST_CD AS test_code, CONCA' +
+        'T(result_detail.ID,result_detail.TEST_CD) AS ID'
+      'FROM result_detail'
       
-        'LEFT JOIN `order_header` ON `result_detail`.`ID` = `order_header' +
-        '`.`nomor`'
-      'LEFT JOIN `pasien` ON `order_header`.`pasien_id` = `pasien`.`id`'
+        'LEFT JOIN order_header ON result_detail.ID = order_header' +
+        '.nomor'
+      'LEFT JOIN pasien ON order_header.pasien_id = pasien.id'
       
-        'LEFT JOIN `asal_pasien` ON `order_header`.`asal_pasien_id` = `as' +
-        'al_pasien`.`id`'
-      'LEFT JOIN `dokter` ON `order_header`.`dokter_id` = `dokter`.`id`'
+        'LEFT JOIN asal_pasien ON order_header.asal_pasien_id = as' +
+        'al_pasien.id'
+      'LEFT JOIN dokter ON order_header.dokter_id = dokter.id'
       
-        'WHERE ISNULL(`result_detail`.`lapor_waktu`) AND ISNULL(`result_d' +
-        'etail`.`lapor_user`) '
+        'WHERE result_detail.lapor_waktu IS NULL AND result_d' +
+        'etail.lapor_user IS NULL '
       
-        'AND `result_detail`.`FLAG` in ('#39'KRITIS HIGH'#39','#39'KRITIS LOW'#39','#39'KRITI' +
+        'AND result_detail.FLAG in ('#39'KRITIS HIGH'#39','#39'KRITIS LOW'#39','#39'KRITI' +
         'S'#39') '
-      'AND `result_detail`.`id` = :nomor'
+      'AND result_detail.id = :nomor'
       '')
     Left = 360
     Top = 24

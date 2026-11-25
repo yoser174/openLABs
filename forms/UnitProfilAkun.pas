@@ -76,8 +76,7 @@ begin
   // TblUserProfile.Open();
   if QProfil.Active then
     QProfil.Active := False;
-  QProfil.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QProfil.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QProfil.Active := True;
 
   QRights.Open();

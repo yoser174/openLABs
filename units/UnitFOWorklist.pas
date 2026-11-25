@@ -67,6 +67,7 @@ type
     { Private declarations }
     procedure cetakWorklist(no_transaksi: String);
     procedure cetakWorklistESCPOS(no_transaksi: String);
+    procedure SaveUserParameter(const AName, AValue: string);
     procedure printLabel(no_pendaftaran: string);
     function sqlStr(): string;
 
@@ -81,6 +82,16 @@ implementation
 {$R *.dfm}
 
 uses UnitPilihRujukan, UnitReportJasper;
+
+// Nilai ini disisipkan ke string literal JavaScript ("...") oleh UnitQz;
+// satu quote/backslash saja membuat script print gagal tanpa pesan apa pun.
+function JsSafe(const S: string): string;
+begin
+  Result := StringReplace(S, '\', '', [rfReplaceAll]);
+  Result := StringReplace(Result, '"', ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #13, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #10, ' ', [rfReplaceAll]);
+end;
 
 function TUniFOWorklist.sqlStr(): string;
 var
@@ -100,9 +111,10 @@ end;
 
 procedure TUniFOWorklist.cetakWorklist(no_transaksi: String);
 var
-  filename, printer: string;
+  filename, printer, ErrMsg: string;
   status: boolean;
 begin
+  ErrMsg := '';
   // ShowMask('Loading');
   try
     // UniSession.Synchronize();
@@ -134,8 +146,7 @@ begin
         cmdExe.Params.Add.Name := 'no_pendaftaran';
         cmdExe.ParamByName('no_pendaftaran').Value := no_transaksi;
         cmdExe.Params.Add.Name := 'user_id';
-        cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-          ('UserId');
+        cmdExe.ParamByName('user_id').Value := UniMainModule.UserIdInt;
         cmdExe.CommandText.Text :=
           'UPDATE user_parameters set value = :no_pendaftaran WHERE name=:name and user_id=:user_id ';
         cmdExe.Execute();
@@ -143,13 +154,16 @@ begin
 
     end
     else
-      showMessage(filename);
+      ErrMsg := filename;
   except
     on E: Exception do
     begin
-      showMessage(E.ClassName + ' error raised, with message : ' + E.Message);
+      ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
     end;
   end;
+
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 
   // HideMask;
 end;
@@ -157,9 +171,10 @@ end;
 procedure TUniFOWorklist.cetakWorklistESCPOS(no_transaksi: String);
 var
   filename, printer, headerTemplate, grupTemplate, detailTemplate, headerPrint,
-    grupPrint, detailPrint: string;
+    grupPrint, detailPrint, ErrMsg: string;
   status: boolean;
 begin
+  ErrMsg := '';
   try
     UniSession.Synchronize();
 
@@ -263,9 +278,12 @@ begin
   except
     on E: Exception do
     begin
-      showMessage(E.ClassName + ' error raised, with message : ' + E.Message);
+      ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
     end;
   end;
+
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 
   // HideMask;
 end;
@@ -290,7 +308,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('WORKLIST_PRINTER') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
     edNamaPrinter.Text := QData.FieldByName('value').AsString;
@@ -299,7 +317,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('LABEL_PRINTER') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
     edPrinterLabel.Text := QData.FieldByName('value').AsString
@@ -310,7 +328,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('LABEL_PRINTER_CHECKED') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
   begin
@@ -323,7 +341,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('WORKLIST_LASTNO') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
     edLastNo.Text := QData.FieldByName('value').AsString;
@@ -332,7 +350,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('WORKLIST_RUJUKAN') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
     lblRjk.Caption := QData.FieldByName('value').AsString;
@@ -341,7 +359,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('WORKLIST_LIKE') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
     edLike.Text := QData.FieldByName('value').AsString;
@@ -350,7 +368,7 @@ begin
     QData.Active := False;
   QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
     QuotedStr('WORKLIST_LIKE_CHECKED') + ' AND user_id = ' +
-    UniApplication.Cookies.GetCookie('UserId');
+    UniMainModule.UserId;
   QData.Active := True;
   if QData.RecordCount > 0 then
   begin
@@ -383,8 +401,7 @@ begin
     cmdExe.Params.Add.Name := 'nomor';
     cmdExe.ParamByName('nomor').Value := edNoTrans.Text;
     cmdExe.Params.Add.Name := 'user_id';
-    cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
+    cmdExe.ParamByName('user_id').Value := UniMainModule.UserIdInt;
     cmdExe.CommandText.Text :=
       'insert into kirim_order (nomor,user_id) values (:nomor,:user_id)';
     cmdExe.Execute();
@@ -404,256 +421,243 @@ begin
   end;
 end;
 
-procedure TUniFOWorklist.btnSimpanClick(Sender: TObject);
-begin
-  ShowMask('Loading');
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'WORKLIST_PRINTER';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := edNamaPrinter.Text;
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
-  //
-  ShowMask('Loading');
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'LABEL_PRINTER';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := edPrinterLabel.Text;
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
-  //
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'WORKLIST_RUJUKAN';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := lblRjk.Caption;
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
-  //
+procedure TUniFOWorklist.SaveUserParameter(const AName, AValue: string);
 
-  if edLastNo.Text = '' then
+  procedure ExecCmd(const ASql: string; AWithValue: Boolean);
   begin
-    if QRec.Active then
-      QRec.Active := False;
-    QRec.SQL.Text :=
-      'SELECT no_pendaftaran FROM worklist_header  WHERE print_status = 0 and rujukan in '
-      + sqlStr() +
-      'and  STR_TO_DATE(tanggal_terima, "%d/%m/%Y %H:%i:%s")  >= now() ';
-    QRec.Active := True;
-    QRec.First;
-    edLastNo.Text := QRec.FieldByName('no_pendaftaran').AsString;
+    if cmdExe.Active then
+      cmdExe.Active := False;
+    cmdExe.Params.Clear;
+    cmdExe.Params.Add.Name := 'name';
+    cmdExe.ParamByName('name').Value := AName;
+    cmdExe.Params.Add.Name := 'user_id';
+    cmdExe.ParamByName('user_id').Value := UniMainModule.UserIdInt;
+    if AWithValue then
+    begin
+      cmdExe.Params.Add.Name := 'value';
+      cmdExe.ParamByName('value').Value := AValue;
+    end;
+    cmdExe.CommandText.Text := ASql;
+    cmdExe.Execute();
   end;
-  //
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'WORKLIST_LASTNO';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := edLastNo.Text;
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
 
-  //
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'WORKLIST_LIKE';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := edLike.Text;
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
+begin
+  // libpq menolak banyak perintah dalam satu prepared statement,
+  // jadi DELETE dan INSERT harus dieksekusi terpisah.
+  ExecCmd('DELETE FROM user_parameters WHERE name=:name and user_id=:user_id',
+    False);
+  ExecCmd('INSERT INTO user_parameters (user_id,name,value) ' +
+    'VALUES (:user_id,:name,:value)', True);
+end;
 
-  //
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'WORKLIST_LIKE_CHECKED';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := '0';
-  if Like.Checked then
-    cmdExe.ParamByName('value').Value := '1';
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
+procedure TUniFOWorklist.btnSimpanClick(Sender: TObject);
+var
+  ErrMsg: string;
+begin
+  ErrMsg := '';
+  ShowMask('Loading');
+  try
+    try
+      SaveUserParameter('WORKLIST_PRINTER', edNamaPrinter.Text);
+      SaveUserParameter('LABEL_PRINTER', edPrinterLabel.Text);
+      SaveUserParameter('WORKLIST_RUJUKAN', lblRjk.Caption);
 
-  // print label
-  if cmdExe.Active then
-    cmdExe.Active := False;
-  cmdExe.Params.Clear;
-  cmdExe.Params.Add.Name := 'name';
-  cmdExe.ParamByName('name').Value := 'PRINT_LABEL_CHECKED';
-  cmdExe.Params.Add.Name := 'value';
-  cmdExe.ParamByName('value').Value := '0';
-  if cbPrintLabel.Checked then
-    cmdExe.ParamByName('value').Value := '1';
-  cmdExe.Params.Add.Name := 'user_id';
-  cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    ('UserId');
-  cmdExe.CommandText.Text :=
-    'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-  cmdExe.Execute();
+      if edLastNo.Text = '' then
+      begin
+        if QRec.Active then
+          QRec.Active := False;
+        QRec.SQL.Text :=
+          'SELECT no_pendaftaran FROM worklist_header  WHERE print_status = 0 and rujukan in '
+          + sqlStr() +
+          'and  (case when tanggal_terima like ''%/%'' then to_timestamp(tanggal_terima, ''DD/MM/YYYY HH24:MI:SS'') when tanggal_terima ~ ''^[0-9]{4}-[0-9]{2}-[0-9]{2}'' then tanggal_terima::timestamp end)  >= now() ';
+        QRec.Active := True;
+        QRec.First;
+        edLastNo.Text := QRec.FieldByName('no_pendaftaran').AsString;
+      end;
 
-  HideMask;
+      SaveUserParameter('WORKLIST_LASTNO', edLastNo.Text);
+      SaveUserParameter('WORKLIST_LIKE', edLike.Text);
+
+      if Like.Checked then
+        SaveUserParameter('WORKLIST_LIKE_CHECKED', '1')
+      else
+        SaveUserParameter('WORKLIST_LIKE_CHECKED', '0');
+
+      if cbPrintLabel.Checked then
+        SaveUserParameter('PRINT_LABEL_CHECKED', '1')
+      else
+        SaveUserParameter('PRINT_LABEL_CHECKED', '0');
+    except
+      on E: Exception do
+        ErrMsg := 'Gagal menyimpan parameter: ' + E.Message;
+    end;
+  finally
+    HideMask;
+  end;
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 end;
 
 procedure TUniFOWorklist.printLabel(no_pendaftaran: string);
 var
-  I: integer;
+  I, qty: integer;
+  ErrMsg: string;
 begin
+  ErrMsg := '';
   ShowMask('Loading');
-  UniSession.Synchronize();
   try
-    if QLabel.Active then
-      QLabel.Active := False;
+    try
+      UniSession.Synchronize();
+      if QLabel.Active then
+        QLabel.Active := False;
 
-    QLabel.ParamByName('no_pendaftaran').Value := no_pendaftaran;
-    // QHdr.FieldByName('no_pendaftaran').AsString;
-    QLabel.Active := True;
-    QLabel.First;
+      QLabel.ParamByName('no_pendaftaran').Value := no_pendaftaran;
+      // QHdr.FieldByName('no_pendaftaran').AsString;
+      QLabel.Active := True;
+      QLabel.First;
 
-    while not QLabel.Eof do
-    begin
-      for I := 0 to QLabel.FieldByName('print_qty').AsInteger do
+      while not QLabel.Eof do
       begin
-        UniSession.AddJS(printKePrinterLabel(edPrinterLabel.Text,
-          QLabel.FieldByName('no_pendaftaran').AsString,
-          QLabel.FieldByName('kode').AsString, QLabel.FieldByName('sid_desc')
-          .AsString, QLabel.FieldByName('nama').AsString,
-          QLabel.FieldByName('tanggal_terima').AsString,
-          QLabel.FieldByName('usia').AsString));
+        qty := QLabel.FieldByName('print_qty').AsInteger;
+        if qty < 1 then
+          qty := 1;
+        for I := 1 to qty do
+        begin
+          UniSession.AddJS(printKePrinterLabel(JsSafe(edPrinterLabel.Text),
+            JsSafe(QLabel.FieldByName('no_pendaftaran').AsString),
+            JsSafe(QLabel.FieldByName('kode').AsString),
+            JsSafe(QLabel.FieldByName('sid_desc').AsString),
+            JsSafe(QLabel.FieldByName('nama').AsString),
+            JsSafe(QLabel.FieldByName('tanggal_terima').AsString),
+            JsSafe(QLabel.FieldByName('usia').AsString)));
+        end;
+        QLabel.Next;
       end;
-      QLabel.Next;
+    except
+      on E: Exception do
+      begin
+        ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
+      end;
     end;
-  except
-    on E: Exception do
-    begin
-      showMessage(E.ClassName + ' error raised, with message : ' + E.Message);
-    end;
+  finally
+    HideMask;
   end;
-  HideMask;
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 end;
 
 procedure TUniFOWorklist.btnLabelClick(Sender: TObject);
 var
-  I: integer;
+  I, qty: integer;
+  ErrMsg: string;
 begin
+  ErrMsg := '';
   ShowMask('Loading');
-
   try
-    if QLabel.Active then
-      QLabel.Active := False;
+    try
+      if QLabel.Active then
+        QLabel.Active := False;
 
-    QLabel.ParamByName('no_pendaftaran').Value := edNoTrans.Text;
-    // QHdr.FieldByName('no_pendaftaran').AsString;
-    QLabel.Active := True;
-    QLabel.First;
-    UniSession.Synchronize();
+      QLabel.ParamByName('no_pendaftaran').Value := edNoTrans.Text;
+      // QHdr.FieldByName('no_pendaftaran').AsString;
+      QLabel.Active := True;
+      QLabel.First;
+      UniSession.Synchronize();
 
-    while not QLabel.Eof do
-    begin
-      for I := 0 to QLabel.FieldByName('print_qty').AsInteger do
+      while not QLabel.Eof do
       begin
-        UniSession.AddJS(printKePrinterLabel(edPrinterLabel.Text,
-          QLabel.FieldByName('no_pendaftaran').AsString,
-          QLabel.FieldByName('kode').AsString, QLabel.FieldByName('sid_desc')
-          .AsString, QLabel.FieldByName('nama').AsString,
-          QLabel.FieldByName('tanggal_terima').AsString,
-          QLabel.FieldByName('usia').AsString));
-        Sleep(50);
+        qty := QLabel.FieldByName('print_qty').AsInteger;
+        if qty < 1 then
+          qty := 1;
+        for I := 1 to qty do
+        begin
+          UniSession.AddJS(printKePrinterLabel(JsSafe(edPrinterLabel.Text),
+            JsSafe(QLabel.FieldByName('no_pendaftaran').AsString),
+            JsSafe(QLabel.FieldByName('kode').AsString),
+            JsSafe(QLabel.FieldByName('sid_desc').AsString),
+            JsSafe(QLabel.FieldByName('nama').AsString),
+            JsSafe(QLabel.FieldByName('tanggal_terima').AsString),
+            JsSafe(QLabel.FieldByName('usia').AsString)));
+          Sleep(50);
+        end;
+        QLabel.Next;
       end;
-      QLabel.Next;
+      Sleep(500);
+      UniSession.Synchronize();
+    except
+      on E: Exception do
+      begin
+        ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
+      end;
     end;
-    Sleep(500);
-    UniSession.Synchronize();
-  except
-    on E: Exception do
-    begin
-      showMessage(E.ClassName + ' error raised, with message : ' + E.Message);
-    end;
+  finally
+    HideMask;
   end;
-  HideMask;
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 end;
 
 procedure TUniFOWorklist.btnPreviewClick(Sender: TObject);
 var
   Result, filter1, filter2, filter3: string;
-  nama_report, printer: string;
+  nama_report, printer, ErrMsg: string;
   status: boolean;
 begin
+  ErrMsg := '';
   ShowMask('Loading');
-  UniSession.Synchronize();
-  UniURLFrame1.URL := reportExecReqParams('pdf', 'worklist',
-    edNoTrans.Text, '', '');
-  HideMask;
-
+  try
+    try
+      UniSession.Synchronize();
+      UniURLFrame1.URL := reportExecReqParams('pdf', 'worklist',
+        edNoTrans.Text, '', '');
+    except
+      on E: Exception do
+        ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
+    end;
+  finally
+    HideMask;
+  end;
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 end;
 
 procedure TUniFOWorklist.btnCetakClick(Sender: TObject);
 var
-  filename, printer: string;
+  filename, printer, ErrMsg: string;
   status: boolean;
 begin
+  ErrMsg := '';
   ShowMask('Loading');
   try
-    UniSession.Synchronize();
+    try
+      UniSession.Synchronize();
 
-    if cbESCPOS.Checked then
-    begin
-      cetakWorklistESCPOS(edNoTrans.Text);
-    end
-    else
-    begin
-      filename := reportExecReqFileParams('html', 'worklist', edNoTrans.Text,
-        '', '', status);
-      if status then
+      if cbESCPOS.Checked then
       begin
-        UniSession.AddJS(printKePrinter(edNamaPrinter.Text, filename));
+        cetakWorklistESCPOS(edNoTrans.Text);
       end
       else
-        showMessage(filename);
+      begin
+        filename := reportExecReqFileParams('pdf', 'worklist', edNoTrans.Text,
+          '', '', status);
+        if status then
+        begin
+          UniSession.AddJS(printKePrinter(edNamaPrinter.Text, filename));
+        end
+        else
+          ErrMsg := filename;
+      end;
+    except
+      on E: Exception do
+      begin
+        ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
+      end;
     end;
-  except
-    on E: Exception do
-    begin
-      showMessage(E.ClassName + ' error raised, with message : ' + E.Message);
-    end;
+  finally
+    HideMask;
   end;
-
-  HideMask;
+  if ErrMsg <> '' then
+    ShowMessageN(ErrMsg);
 end;
 
 procedure TUniFOWorklist.UniTimer1Timer(Sender: TObject);
@@ -669,7 +673,7 @@ begin
       QData.Active := False;
     QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
       QuotedStr('WORKLIST_LASTNO') + ' AND user_id = ' +
-      UniApplication.Cookies.GetCookie('UserId');
+      UniMainModule.UserId;
     QData.Active := True;
     if QData.RecordCount > 0 then
       edLastNo.Text := QData.FieldByName('value').AsString;
@@ -880,22 +884,8 @@ begin
 
   // simpan last no
   if QHdr.FieldByName('no_pendaftaran').AsString <> '' then
-  begin
-    if cmdExe.Active then
-      cmdExe.Active := False;
-    cmdExe.Params.Clear;
-    cmdExe.Params.Add.Name := 'name';
-    cmdExe.ParamByName('name').Value := 'WORKLIST_LASTNO';
-    cmdExe.Params.Add.Name := 'value';
-    cmdExe.ParamByName('value').Value :=
-      QHdr.FieldByName('no_pendaftaran').AsString;
-    cmdExe.Params.Add.Name := 'user_id';
-    cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
-    cmdExe.CommandText.Text :=
-      'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-    cmdExe.Execute();
-  end;
+    SaveUserParameter('WORKLIST_LASTNO',
+      QHdr.FieldByName('no_pendaftaran').AsString);
 
   stBar.Panels[0].Text := 'Stoped.';
 end;

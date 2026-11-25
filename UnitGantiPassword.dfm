@@ -1,128 +1,178 @@
 object frmGantiPassword: TfrmGantiPassword
   Left = 0
   Top = 0
-  ClientHeight = 216
-  ClientWidth = 323
+  ClientHeight = 212
+  ClientWidth = 384
   Caption = 'Ganti password'
   BorderStyle = bsDialog
+  Color = 15325635
   OldCreateOrder = False
+  Position = poScreenCenter
   MonitoredKeys.Keys = <>
-  Font.Height = -16
+  Font.Height = -11
+  Font.Name = 'Tahoma'
   OnAfterShow = UniFormAfterShow
   PixelsPerInch = 96
-  TextHeight = 19
-  object UniLabel1: TUniLabel
-    Left = 24
-    Top = 16
-    Width = 32
-    Height = 19
+  TextHeight = 13
+  object pnlCaption: TUniPanel
+    Left = 0
+    Top = 0
+    Width = 384
+    Height = 38
     Hint = ''
-    Caption = 'User'
+    Align = alTop
+    BorderStyle = ubsNone
+    Caption = ''
+    Color = 15325635
     TabOrder = 0
+    object lblCaption: TUniLabel
+      Left = 16
+      Top = 12
+      Width = 240
+      Height = 13
+      Hint = ''
+      Caption = 'Ubah password pengguna aktif.'
+      ParentFont = False
+      Font.Color = 2890502
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+    end
   end
-  object UniLabel2: TUniLabel
-    Left = 24
-    Top = 56
-    Width = 67
-    Height = 19
+  object pnlFields: TUniPanel
+    Left = 0
+    Top = 38
+    Width = 384
+    Height = 126
     Hint = ''
-    Caption = 'Password'
-    TabOrder = 4
-  end
-  object UniLabel3: TUniLabel
-    Left = 53
-    Top = 81
-    Width = 38
-    Height = 19
-    Hint = ''
-    Caption = 'Lama'
-    TabOrder = 5
-  end
-  object UniLabel4: TUniLabel
-    Left = 53
-    Top = 106
-    Width = 32
-    Height = 19
-    Hint = ''
-    Caption = 'Baru'
-    TabOrder = 6
-  end
-  object UniLabel5: TUniLabel
-    Left = 53
-    Top = 131
-    Width = 75
-    Height = 19
-    Hint = ''
-    Caption = 'Konfirmasi'
-    TabOrder = 7
-  end
-  object edUser: TUniEdit
-    Left = 136
-    Top = 16
-    Width = 121
-    Hint = ''
-    Text = ''
-    TabOrder = 8
-    TabStop = False
-    Color = clInactiveCaptionText
-    ReadOnly = True
-  end
-  object edPassLama: TUniEdit
-    Left = 136
-    Top = 78
-    Width = 121
-    Hint = ''
-    PasswordChar = '*'
-    Text = ''
+    Align = alTop
+    BorderStyle = ubsNone
+    Caption = ''
+    Color = 15325635
     TabOrder = 1
-  end
-  object edPassBaru: TUniEdit
-    Left = 136
-    Top = 106
-    Width = 121
-    Hint = ''
-    PasswordChar = '*'
-    Text = ''
-    TabOrder = 2
-  end
-  object edPassKonfirm: TUniEdit
-    Left = 136
-    Top = 134
-    Width = 121
-    Hint = ''
-    PasswordChar = '*'
-    Text = ''
-    TabOrder = 3
+    object UniLabel1: TUniLabel
+      Left = 24
+      Top = 8
+      Width = 120
+      Height = 13
+      Hint = ''
+      Caption = 'User:'
+      ParentFont = False
+      Font.Color = 2890502
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+    end
+    object edUser: TUniEdit
+      Left = 160
+      Top = 5
+      Width = 200
+      Height = 22
+      Hint = ''
+      Text = ''
+      TabOrder = 3
+      TabStop = False
+      Color = 16512238
+      ReadOnly = True
+    end
+    object UniLabel3: TUniLabel
+      Left = 24
+      Top = 38
+      Width = 120
+      Height = 13
+      Hint = ''
+      Caption = 'Password lama:'
+      ParentFont = False
+      Font.Color = 2890502
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+    end
+    object edPassLama: TUniEdit
+      Left = 160
+      Top = 35
+      Width = 200
+      Height = 22
+      Hint = ''
+      PasswordChar = #9679
+      Text = ''
+      TabOrder = 0
+    end
+    object UniLabel4: TUniLabel
+      Left = 24
+      Top = 68
+      Width = 120
+      Height = 13
+      Hint = ''
+      Caption = 'Password baru:'
+      ParentFont = False
+      Font.Color = 2890502
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+    end
+    object edPassBaru: TUniEdit
+      Left = 160
+      Top = 65
+      Width = 200
+      Height = 22
+      Hint = ''
+      PasswordChar = #9679
+      Text = ''
+      TabOrder = 1
+    end
+    object UniLabel5: TUniLabel
+      Left = 24
+      Top = 98
+      Width = 120
+      Height = 13
+      Hint = ''
+      Caption = 'Konfirmasi password:'
+      ParentFont = False
+      Font.Color = 2890502
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+    end
+    object edPassKonfirm: TUniEdit
+      Left = 160
+      Top = 95
+      Width = 200
+      Height = 22
+      Hint = ''
+      PasswordChar = #9679
+      Text = ''
+      TabOrder = 2
+    end
   end
   object UniButton1: TUniButton
-    Left = 127
-    Top = 176
-    Width = 82
-    Height = 32
+    Left = 190
+    Top = 174
+    Width = 86
+    Height = 27
     Hint = ''
-    Caption = 'Ganti'
-    TabOrder = 9
+    Caption = 'Simpan'
+    IconCls = 'x-fas fa-save'
     Default = True
+    TabOrder = 2
     OnClick = UniButton1Click
   end
   object UniButton2: TUniButton
-    Left = 208
-    Top = 176
-    Width = 81
-    Height = 32
+    Left = 284
+    Top = 174
+    Width = 82
+    Height = 27
     Hint = ''
     Caption = 'Batal'
-    TabOrder = 10
+    IconCls = 'x-fas fa-times'
+    Cancel = True
+    ModalResult = 2
+    TabOrder = 3
     OnClick = UniButton2Click
   end
   object updQuery: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'update aguser set password= password(:pass_baru) where password=' +
-        'password(:pass_lama) and id = :user_id')
+        'update aguser set password = ''*'' || upper(encode(digest(digest(cast(:pass_baru as text),''sha1''),''sha1''),''hex'')) where password = ''*'' || upper(encode(digest(digest(cast(:pass_lama as text),''sha1''),''sha1''),''hex'')) and id = :user_id')
     Left = 16
-    Top = 128
+    Top = 168
     ParamData = <
       item
         Name = 'PASS_BARU'

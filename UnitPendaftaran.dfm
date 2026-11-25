@@ -865,15 +865,9 @@ object frmPendaftaran: TfrmPendaftaran
   object QNotaCopy: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.c' +
-        'etak_nota,t.ada_harga,'
-      
-        'oh.nomor,CONCAT(pr.nama,'#39' '#39',p.nama) nama,p.telepon,d.nama dokter' +
-        ',tp.nama tipe_pasien,'
-      
-        'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, a' +
-        'np.nama ansuransi, au.user_name'
+      'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.cetak_nota,t.ada_harga,'
+      'oh.nomor,cast(CONCAT(pr.nama,'' '',p.nama) as varchar) nama,p.telepon,d.nama dokter,tp.nama tipe_pasien,'
+      'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, anp.nama ansuransi, au.user_name'
       ',oh.tanggal,'
       'od.diskon,'
       'oh.disc_amount,'
@@ -881,9 +875,9 @@ object frmPendaftaran: TfrmPendaftaran
       'oh.tagihan,'
       'od.harga - (od.harga * od.diskon/100) harga_total,'
       'oh.disc_pct,'
-      'case oh.flgLunas when '#39'Y'#39' then '#39'LUNAS'#39
-      'else '#39'BELUM LUNAS'#39
-      'end flgLunas,'
+      'cast(case oh.flgLunas when ''Y'' then ''LUNAS'''
+      'else ''BELUM LUNAS'''
+      'end as varchar) flgLunas,'
       'p.hp,'
       'oh.ket_tgl_selesai_date'
       'from'
@@ -910,15 +904,16 @@ object frmPendaftaran: TfrmPendaftaran
       'and oh.ansuransi_pasien_id = anp.id'
       'and od.header_id = :header_id'
       'and pb.user_id = au.id'
-      'order by t.kode')
+      'order by t.kode'
+    )
     Left = 616
     Top = 480
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '817016'
+        Value = 817016
       end>
     object QNotaCopyheader_id: TIntegerField
       AutoGenerateValue = arDefault
@@ -928,7 +923,7 @@ object frmPendaftaran: TfrmPendaftaran
     object QNotaCopylevel: TIntegerField
       AutoGenerateValue = arDefault
       FieldName = 'level'
-      Origin = '`level`'
+      Origin = 'level'
       ProviderFlags = []
       ReadOnly = True
     end
@@ -1162,7 +1157,7 @@ object frmPendaftaran: TfrmPendaftaran
       'select distinct pd.test_id,t.kode,t.nama,h.harga'
       'from'
       'panel_detail pd'
-      'left join test t on pd.test_id = t.id'
+      'left join test t on pd.test_id::text = t.id'
       'left join harga h on pd.test_id = h.test_id'
       'where'
       'pd.panel_header_id = :panel_header_id'
@@ -1173,21 +1168,21 @@ object frmPendaftaran: TfrmPendaftaran
     ParamData = <
       item
         Name = 'PANEL_HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '2'
+        Value = 2
       end
       item
         Name = 'URGENCY_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end
       item
         Name = 'TIPE_PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
 end

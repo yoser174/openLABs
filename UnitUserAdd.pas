@@ -132,8 +132,7 @@ begin
     .AsInteger;
 
   cmdExec.Params.Add.Name := 'organisasi_id';
-  cmdExec.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
 
   // insert
   if user_id = 0 then
@@ -154,7 +153,7 @@ begin
     end;
 
     cmdExec.CommandText.Text :=
-      ' insert into aguser (user_name,nama,password,email,user_profile_id,organisasi_id) values  (:user_name,:nama,password(:password),:email,:user_profile_id,:organisasi_id);';
+      ' insert into aguser (user_name,nama,password,email,user_profile_id,organisasi_id) values  (:user_name,:nama,''*'' || upper(encode(digest(digest(cast(:password as text),''sha1''),''sha1''),''hex'')),:email,:user_profile_id,:organisasi_id);';
 
   end
   else
@@ -166,7 +165,7 @@ begin
     begin
       // password ganti
       cmdExec.CommandText.Text :=
-        ' update aguser set nama=:nama,password=password(:password),email=:email,user_profile_id=:user_profile_id where id=:id ';
+        ' update aguser set nama=:nama,password=''*'' || upper(encode(digest(digest(cast(:password as text),''sha1''),''sha1''),''hex'')),email=:email,user_profile_id=:user_profile_id where id=:id ';
 
     end
     else
@@ -280,8 +279,7 @@ begin
 
   if QLokasi.Active then
     QLokasi.Active := False;
-  QLokasi.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QLokasi.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QLokasi.Active := True;
 
 end;

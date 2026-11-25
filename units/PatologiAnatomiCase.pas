@@ -145,7 +145,7 @@ implementation
 
 {$R *.dfm}
 
-uses UnitPasien, UnitCariDokter, UnitAsal;
+uses MainModule, UnitPasien, UnitCariDokter, UnitAsal;
 
 procedure TUniPatologiAnatomiCase.SearchEditChange(Sender: TObject);
 begin

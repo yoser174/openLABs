@@ -1,4 +1,4 @@
-object frmHomeService: TfrmHomeService
+﻿object frmHomeService: TfrmHomeService
   Left = 0
   Top = 0
   ClientHeight = 592
@@ -90,7 +90,7 @@ object frmHomeService: TfrmHomeService
       ParentFont = False
       Font.Height = -16
       Font.Name = 'Arial'
-      Color = clCream
+      Color = 16512238
       TabOrder = 5
     end
     object mmAlamat: TUniMemo
@@ -102,7 +102,7 @@ object frmHomeService: TfrmHomeService
       ParentFont = False
       Font.Height = -16
       Font.Name = 'Arial'
-      Color = clCream
+      Color = 16512238
       TabOrder = 6
     end
     object UniLabel1: TUniLabel
@@ -336,7 +336,7 @@ object frmHomeService: TfrmHomeService
     CommandText.Strings = (
       
         'INSERT INTO home_service (tanggal,pasien_id,catatan,isi_user_id)' +
-        ' VALUE (:tanggal,:pasien_id,:catatan,:isi_user_id)')
+        ' VALUES (:tanggal,:pasien_id,:catatan,:isi_user_id)')
     ParamData = <
       item
         Name = 'TANGGAL'
@@ -410,11 +410,11 @@ object frmHomeService: TfrmHomeService
         'CONCAT(pf.nama,'#39' '#39', p.nama) nama,k.nama kelamin,p.telepon,p.hp,p' +
         '.noreg'
       
-        ',p.alamat, CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),' +
-        #39' th '#39',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,'#39' bl ' +
+        ',p.alamat, CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,' +
+        #39' th '#39',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,'#39' bl ' +
         #39
       
-        ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )' +
+        ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )' +
         ') as umur  '
       ' from '
       ' order_header oh,'
@@ -454,7 +454,7 @@ object frmHomeService: TfrmHomeService
       'select h.ambil_user_id, u.nama user,'
       'h.tanggal,p.alamat, h.catatan,p.nama,p.telepon,p.hp,'
       'jk.nama jenis_kelamin,'
-      'TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now()) usia,'
+      'EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int usia,'
       'ui.nama isi_user'
       'from home_service h join pasien p on h.pasien_id = p.id '
       'left join aguser u'

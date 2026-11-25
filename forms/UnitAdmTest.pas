@@ -141,8 +141,7 @@ begin
     if QCek.Active then
       QCek.Active := False;
     QCek.ParamByName('kode').Value := edKode.Text;
-    QCek.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-      ('OrganisasiId');
+    QCek.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
     QCek.Active := True;
     if QCek.RecordCount > 0 then
     begin
@@ -163,7 +162,7 @@ begin
     cmdExec.ParamByName('kode').Value := edKode.Text;
     cmdExec.ParamByName('nama').Value := edNama.Text;
     cmdExec.ParamByName('organisasi_id').Value :=
-      UniApplication.Cookies.GetCookie('OrganisasiId');
+      UniMainModule.OrganisasiId;
     cmdExec.execute();
   end;
 
@@ -209,8 +208,7 @@ begin
   cmdExec.ParamByName('abbreviation').Value := edAbbr.Text;
   cmdExec.ParamByName('flg_confidential').Value := confidential;
   cmdExec.ParamByName('ada_harga').Value := ada_harga;
-  cmdExec.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
 
   // ShowMessage(cmdExec.CommandText.Text);
   cmdExec.execute();
@@ -289,8 +287,7 @@ begin
   if QTest.Active then
     QTest.Active := False;
   QTest.ParamByName('nama').Value := '%' + edCariNama.Text + '%';
-  QTest.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QTest.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTest.Active := True;
 
 end;
@@ -331,8 +328,7 @@ begin
   DisplayValue();
   if QTubes.Active then
     QTubes.Active := False;
-  QTubes.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  QTubes.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTubes.Active := True;
 
   pcAddConf.ActivePage := tsGeneral;

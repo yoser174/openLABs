@@ -1,4 +1,4 @@
-object frmKuitansi: TfrmKuitansi
+﻿object frmKuitansi: TfrmKuitansi
   Left = 0
   Top = 0
   ClientHeight = 326
@@ -136,8 +136,8 @@ object frmKuitansi: TfrmKuitansi
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'select pb.id id,date_format(pb.tanggal,'#39'%d-%m-%Y'#39') as tgl_bayar,' +
-        ' date_format(h.tanggal,'#39'%d-%m-%Y'#39') as tgl_periksa, h.nomor,'
+        'select pb.id id,to_char(pb.tanggal, ''DD-MM-YYYY'') as tgl_bayar,' +
+        ' to_char(h.tanggal, ''DD-MM-YYYY'') as tgl_periksa, h.nomor,'
       
         'jumlah as jumlah, concat( pf.nama, '#39' '#39' , p.nama ) as nama,pb.nom' +
         'or kuitansi,pb.tagihan,'
@@ -152,9 +152,9 @@ object frmKuitansi: TfrmKuitansi
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DataSource1: TDataSource
@@ -165,13 +165,10 @@ object frmKuitansi: TfrmKuitansi
   object qKuintansi: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select pb.nomor no_kuitansi,oh.nomor,p.noreg, p.nama, pb.jumlah,' +
-        'tb.nama tipe_bayar, u.user_name user, pb.tanggal, tp.nama tipe_p' +
-        'asien, d.nama dokter,p.alamat,p.telepon,'
+      'select pb.nomor no_kuitansi,oh.nomor,p.noreg, p.nama, pb.jumlah,tb.nama tipe_bayar, u.user_name user, pb.tanggal, tp.nama tipe_pasien, d.nama dokter,p.alamat,p.telepon,'
       'pb.tagihan,p.hp,'
       'prj.nama perujuk,'
-      'p.catatan catatan_pasien'
+      'cast(p.catatan as varchar) catatan_pasien'
       'from'
       'order_header oh,'
       'pembayaran pb,'
@@ -189,15 +186,16 @@ object frmKuitansi: TfrmKuitansi
       'and oh.tipe_pasien_id = tp.id'
       'and oh.dokter_id = d.id'
       'and pb.id = :id'
-      'and oh.perujuk_id = prj.id')
+      'and oh.perujuk_id = prj.id'
+    )
     Left = 592
     Top = 226
     ParamData = <
       item
         Name = 'ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1011564'
+        Value = 1011564
       end>
     object qKuintansinomor: TStringField
       AutoGenerateValue = arDefault
@@ -300,11 +298,11 @@ object frmKuitansi: TfrmKuitansi
       Required = True
       Size = 100
     end
-    object qKuintansicatatan_pasien: TMemoField
+    object qKuintansicatatan_pasien: TStringField
       AutoGenerateValue = arDefault
       FieldName = 'catatan_pasien'
       Origin = 'catatan_pasien'
-      BlobType = ftMemo
+      Size = 8192
     end
   end
 end

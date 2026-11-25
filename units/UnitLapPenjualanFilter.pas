@@ -51,6 +51,9 @@ implementation
 
 {$R *.dfm}
 
+uses
+  MainModule;
+
 procedure TUniLapPenjualanFilter.UniFrameReady(Sender: TObject);
 begin
   QOrigin.Open();

@@ -32,6 +32,9 @@ implementation
 
 {$R *.dfm}
 
+uses
+  MainModule;
+
 procedure TUniRepAllRecord.expXLSXClick(Sender: TObject);
 var
   Result: string;

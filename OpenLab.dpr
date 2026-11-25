@@ -16,7 +16,7 @@ uses
   UnitLogin in 'UnitLogin.pas' {UniLoginForm1: TUniLoginForm},
   UnitDokterBaru in 'UnitDokterBaru.pas' {frmDokterBaru: TUniForm},
   UnitReportDisplay in 'UnitReportDisplay.pas' {frmReportDisplay: TUniForm},
-  UnitKuitansi in 'UnitKuitansi.pas' {frmKuitansi: TUniForm},
+  UnitKuitansi in 'forms\UnitKuitansi.pas' {frmKuitansi: TUniForm},
   UnitUser in 'UnitUser.pas' {frmUser: TUniForm},
   UnitPermDarah in 'UnitPermDarah.pas' {frmPermDarah: TUniForm},
   UnitPermDarahBaru in 'UnitPermDarahBaru.pas' {frmPermDarahBaru: TUniForm},
@@ -63,7 +63,7 @@ uses
   UnitPilihRujukan in 'forms\select\UnitPilihRujukan.pas' {frmPilihRujukan: TUniForm},
   UnitReportJasper in 'utils\UnitReportJasper.pas',
   UnitLaporanHarian in 'forms\UnitLaporanHarian.pas' {frmLaporanHarian: TUniForm},
-  UnitCariPasien in 'UnitCariPasien.pas' {frmCariPasien: TUniForm},
+  UnitCariPasien in 'forms\UnitCariPasien.pas' {frmCariPasien: TUniForm},
   UnitAdmTest in 'forms\UnitAdmTest.pas' {frmAdmTest: TUniForm},
   UnitEnvChart in 'forms\UnitEnvChart.pas' {frmEnvChart: TUniForm},
   UnitNotifList in 'forms\UnitNotifList.pas' {frmNotifList: TUniForm},
@@ -81,8 +81,22 @@ uses
   UnitDataModule in 'UnitDataModule.pas' {DatModule: TDataModule},
   UnitParameters in 'utils\UnitParameters.pas',
   UnitDBHelper in 'utils\UnitDBHelper.pas',
+  UnitDbConfig in 'utils\UnitDbConfig.pas',
   UnitSampleReceive in 'units\UnitSampleReceive.pas' {uniSampleReceive: TUniFrame},
-  UnitNilaiNormal in 'forms\UnitNilaiNormal.pas' {frmNilaiNormal: TUniForm};
+  UnitNilaiNormal in 'forms\UnitNilaiNormal.pas' {frmNilaiNormal: TUniForm},
+  UnitUtils in 'utils\UnitUtils.pas',
+  UnitOpenLabsBrand in 'utils\UnitOpenLabsBrand.pas',
+  UnitLabelService in 'utils\UnitLabelService.pas',
+  UnitPasienService in 'utils\UnitPasienService.pas',
+  UnitOrderService in 'utils\UnitOrderService.pas',
+  UnitElektronikHasil in 'UnitElektronikHasil.pas' {frmElektronikHasil: TUniForm},
+  UnitGantiPassword in 'UnitGantiPassword.pas' {frmGantiPassword: TUniForm},
+  UnitHomeService in 'UnitHomeService.pas' {frmHomeService: TUniForm},
+  UnitPendaftaran in 'UnitPendaftaran.pas' {frmPendaftaran: TUniForm},
+  UnitReleaseNotes in 'UnitReleaseNotes.pas' {frmReleaseNote: TUniForm},
+  UnitStatusHasilPembayaran in 'UnitStatusHasilPembayaran.pas' {frmStatusHasilPembayaran: TUniForm},
+  UnitSyslog in 'UnitSyslog.pas' {frmSysLog: TUniForm},
+  UnitTanggalSelesai in 'UnitTanggalSelesai.pas' {frmTanggalSelesai: TUniForm};
 
 {$R *.res}
 

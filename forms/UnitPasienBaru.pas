@@ -111,6 +111,7 @@ type
     agama_nama: string;
     wilayah_nama: string;
     foto_fn: string;
+    procedure LoadPatientForEdit(const APasienId, ACallForm: string);
   end;
 
 function frmPasienBaru: TfrmPasienBaru;
@@ -121,7 +122,7 @@ implementation
 
 uses
   MainModule, uniGUIApplication, UnitCariPasien, UnitFODaftar,
-  UnitFOHomeService, UnitFotoPasien, UnitPasien;
+  UnitFOHomeService, UnitFotoPasien, UnitPasien, UnitUtils;
 
 procedure hitung_umur();
 var
@@ -219,6 +220,73 @@ begin
   except
     Exit;
   end;
+end;
+
+procedure TfrmPasienBaru.LoadPatientForEdit(const APasienId, ACallForm: string);
+var
+  QEditPasien: TFDQuery;
+begin
+  call_form := ACallForm;
+  QEditPasien := TFDQuery.Create(nil);
+  try
+    QEditPasien.Connection := UniMainModule.FDConnection1;
+    QEditPasien.Params.Add.Name := 'id';
+    QEditPasien.ParamByName('id').Value := APasienId;
+    QEditPasien.SQL.Text :=
+      'select p.*,k.nama as kelamin_nama,pf.nama as pf_nama, ag.nama agama, ' +
+      'EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int as th,' +
+      'EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12 as bl,' +
+      'FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 ) as hr ' +
+      'from pasien p, jenis_kelamin k, prefix pf, agama ag ' +
+      'where p.id = :id and p.jenis_kelamin_id = k.id and p.prefix_id = pf.id and p.agama_id = ag.id';
+    QEditPasien.Active := True;
+
+    pasien_id := QEditPasien.FieldByName('id').AsString;
+    edNama.Text := QEditPasien.FieldByName('nama').AsString;
+    edTelepon.Text := QEditPasien.FieldByName('telepon').AsString;
+    edHp.Text := QEditPasien.FieldByName('hp').AsString;
+    edEmail.Text := QEditPasien.FieldByName('email').AsString;
+    edNoKTP.Text := QEditPasien.FieldByName('no_ktp').AsString;
+    memoAlamat.Lines.Text := QEditPasien.FieldByName('alamat').AsString;
+    edGoldar.Text := QEditPasien.FieldByName('gol_darah').AsString;
+    edRhesus.Text := QEditPasien.FieldByName('rhesus').AsString;
+    edTglLahir.DateTime := QEditPasien.FieldByName('tanggal_lahir').AsDateTime;
+
+    edThn.Text := QEditPasien.FieldByName('th').AsString;
+    edBln.Text := QEditPasien.FieldByName('bl').AsString;
+    edHr.Text := QEditPasien.FieldByName('hr').AsString;
+
+    QAgama.Open;
+    QWilayah.Open;
+
+    if QFoto.Active then
+      QFoto.Active := False;
+    QFoto.Params.Clear;
+    QFoto.Params.Add.Name := 'pasien_id';
+    QFoto.SQL.Text := 'select photo from pasien_photo where pasien_id = :pasien_id ';
+    QFoto.ParamByName('pasien_id').Value := pasien_id;
+    QFoto.Active := True;
+
+    if QFoto.RecordCount > 0 then
+      LoadJpegBlobToImage(QFoto.FieldByName('photo'), QFoto, imFoto);
+
+    mmCatatan.Lines.Text := QEditPasien.FieldByName('catatan').AsString;
+
+    if QPrefik.Active then
+      QPrefik.Active := False;
+    QPrefik.Active := True;
+    if QKelamin.Active then
+      QKelamin.Active := False;
+    QKelamin.Active := True;
+
+    pf_nama := QEditPasien.FieldByName('pf_nama').AsString;
+    kelamin_nama := QEditPasien.FieldByName('kelamin_nama').AsString;
+    agama_nama := QEditPasien.FieldByName('agama').AsString;
+    wilayah_nama := QEditPasien.FieldByName('wilayah').AsString;
+  finally
+    QEditPasien.Free;
+  end;
+  ShowModal();
 end;
 
 function frmPasienBaru: TfrmPasienBaru;
@@ -396,7 +464,7 @@ end;
 
 procedure TfrmPasienBaru.btnSaveClick(Sender: TObject);
 var
-  pf1_noreg, pf2_noreg, noreg_max, pf2, noreg_length, lid: string;
+  lid: string;
   prefix_id, noreg, nama, umur, tanggal_lahir, jenis_kelamin_id, alamat,
     telepon, hp, fax, email, agama_id, gol_darah, rhesus, wilayah, no_ktp,
     catatan, prefix_nama: string;
@@ -519,50 +587,24 @@ begin
 
       end;
 
-      cmdSave.CommandText.Text := 'unlock tables';
-      cmdSave.Execute();
-
-      // cmd
-      cmdSave.CommandText.Text := 'lock tables penomoran write';
-      cmdSave.Execute();
-
-      if QSave.Active then
-        QSave.Active := False;
-      QSave.SQL.Text :=
-        'select pf1_noreg,pf2_noreg,noreg_length,noreg_max,reset_noreg,left(last_noreg,10) as last_noreg,left(now(),10) as xnow from penomoran where organisasi_id = '
-        + UniApplication.Cookies.GetCookie('OrganisasiId');
-      QSave.Active := True;
-      pf1_noreg := QSave.FieldByName('pf1_noreg').AsString;
-      pf2_noreg := QSave.FieldByName('pf2_noreg').AsString;
-      noreg_max := QSave.FieldByName('noreg_max').AsString;
-      noreg_length := QSave.FieldByName('noreg_length').AsString;
-
       prefix_id := QPrefik.FieldByName('id').AsString;
 
       if rbAuto.Checked then
       begin
-        //
         if QSave.Active then
           QSave.Active := False;
-        QSave.SQL.Text := 'select ' + pf2_noreg + ' as pf2';
+        QSave.Params.Clear;
+        QSave.SQL.Text :=
+          'select lis.fn_next_document_number(coalesce(nullif(:org_id, 0), ' +
+          '(select min(organisasi_id) from lis.penomoran)), :kind) as nomor';
+        QSave.ParamByName('org_id').Value :=
+          StrToIntDef(UniMainModule.OrganisasiId, 0);
+        QSave.ParamByName('kind').Value := 'noreg';
         QSave.Active := True;
-        pf2 := QSave.FieldByName('pf2').AsString;
-
-        //
-        cmdSave.CommandText.Text := 'update penomoran set noreg_max =' +
-          QuotedStr(IntToStr(StrToInt(noreg_max) + 1)) + ',last_noreg=now()';
-        cmdSave.Execute();
-        cmdSave.CommandText.Text := 'unlock tables';
-        cmdSave.Execute();
-
-        noreg := pf1_noreg + pf2 + Format('%.*d',
-          [StrToInt(noreg_length), StrToInt(noreg_max)]);
+        noreg := QSave.FieldByName('nomor').AsString;
       end
       else
         noreg := edRegNo.Text;
-
-      cmdSave.CommandText.Text := 'unlock tables';
-      cmdSave.Execute();
 
       nama := edNama.Text;
       umur := '0';
@@ -595,7 +637,7 @@ begin
         QuotedStr(gol_darah) + ',' + QuotedStr(rhesus) + ',' + QuotedStr(no_ktp)
         + ',' + QuotedStr(catatan) + ',' +
         QuotedStr(QWilayah.FieldByName('id').AsString) + ',' +
-        UniApplication.Cookies.GetCookie('OrganisasiId') + ')';
+        UniMainModule.OrganisasiId + ')';
 
       cmdSave.Execute();
 
@@ -604,7 +646,7 @@ begin
         // AUTO noreg
         if QSave.Active then
           QSave.Active := False;
-        QSave.SQL.Text := 'select last_insert_id() lid from pasien';
+        QSave.SQL.Text := 'select lastval() lid';
         QSave.Active := True;
         lid := QSave.FieldByName('lid').AsString;
 
@@ -614,11 +656,11 @@ begin
         QSave.SQL.Text := 'select CONCAT(pf.nama,' + QuotedStr(' ') +
           ', p.nama) nama,k.nama kelamin,p.noreg,p.telepon,p.hp,p.wilayah,CONCAT(p.telepon,'
           + QuotedStr('/') +
-          ',p.hp) tlp,p.alamat, CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'
+          ',p.hp) tlp,p.alamat, CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'
           + QuotedStr(' th ') +
-          ',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,' +
+          ',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,' +
           QuotedStr(' bl ') +
-          ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur, p.catatan  from pasien p, prefix pf, jenis_kelamin k where p.prefix_id = pf.id and p.jenis_kelamin_id=k.id and p.id = '
+          ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )) as umur, p.catatan  from pasien p, prefix pf, jenis_kelamin k where p.prefix_id = pf.id and p.jenis_kelamin_id=k.id and p.id = '
           + QuotedStr(lid);
         QSave.Active := True;
       end
@@ -630,11 +672,11 @@ begin
         QSave.SQL.Text := 'select CONCAT(pf.nama,' + QuotedStr(' ') +
           ', p.nama) nama,k.nama kelamin,p.noreg,p.telepon,p.hp,p.wilayah,CONCAT(p.telepon,'
           + QuotedStr('/') +
-          ',p.hp) tlp,p.alamat, CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'
+          ',p.hp) tlp,p.alamat, CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'
           + QuotedStr(' th ') +
-          ',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,' +
+          ',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,' +
           QuotedStr(' bl ') +
-          ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur, p.catatan  from pasien p, prefix pf, jenis_kelamin k where p.prefix_id = pf.id and p.jenis_kelamin_id=k.id and p.noreg = '
+          ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )) as umur, p.catatan  from pasien p, prefix pf, jenis_kelamin k where p.prefix_id = pf.id and p.jenis_kelamin_id=k.id and p.noreg = '
           + QuotedStr(edRegNo.Text);
         QSave.Active := True;
       end;

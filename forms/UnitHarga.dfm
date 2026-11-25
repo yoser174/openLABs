@@ -24,7 +24,7 @@ object frmHarga: TfrmHarga
     object spTambah: TUniSpeedButton
       Left = 3
       Top = 6
-      Width = 102
+      Width = 122
       Height = 27
       Hint = ''
       Caption = 'Tambah / Ubah'
@@ -32,6 +32,8 @@ object frmHarga: TfrmHarga
       Color = clWindow
       TabOrder = 1
       OnClick = spTambahClick
+      Images = UniMainModule.NativeIcons
+      ImageIndex = 1
     end
     object UniSpeedButton1: TUniSpeedButton
       Left = 143
@@ -45,6 +47,8 @@ object frmHarga: TfrmHarga
       Color = clWindow
       TabOrder = 2
       OnClick = UniSpeedButton1Click
+      Images = UniMainModule.NativeIcons
+      ImageIndex = 2
     end
     object UniSpeedButton2: TUniSpeedButton
       Left = 283
@@ -57,6 +61,8 @@ object frmHarga: TfrmHarga
       Color = clWindow
       TabOrder = 3
       OnClick = UniSpeedButton2Click
+      Images = UniMainModule.NativeIcons
+      ImageIndex = 4
     end
   end
   object UniContainerPanel2: TUniContainerPanel
@@ -119,9 +125,9 @@ object frmHarga: TfrmHarga
     ParamData = <
       item
         Name = 'TEST_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1001'
+        Value = 1001
       end>
   end
   object dsHarga: TDataSource

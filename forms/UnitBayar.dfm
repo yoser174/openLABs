@@ -1,4 +1,4 @@
-object frmBayar: TfrmBayar
+﻿object frmBayar: TfrmBayar
   Left = 0
   Top = 0
   ClientHeight = 438
@@ -39,7 +39,7 @@ object frmBayar: TfrmBayar
       Align = alClient
       TabOrder = 1
       Caption = ''
-      Color = clNavy
+      Color = 2890502
       object LblStatusLunas: TUniLabel
         Left = 3
         Top = 47
@@ -415,15 +415,9 @@ object frmBayar: TfrmBayar
   object qPrint: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.c' +
-        'etak_nota,t.ada_harga,'
-      
-        'oh.nomor,CONCAT(pr.nama,'#39' '#39',p.nama) nama,p.telepon,d.nama dokter' +
-        ',tp.nama tipe_pasien,'
-      
-        'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, a' +
-        'np.nama ansuransi, au.user_name,'
+      'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.cetak_nota,t.ada_harga,'
+      'oh.nomor,cast(CONCAT(pr.nama,'' '',p.nama) as varchar) nama,p.telepon,d.nama dokter,tp.nama tipe_pasien,'
+      'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, anp.nama ansuransi, au.user_name,'
       'prj.nama perujuk'
       ',oh.tanggal,'
       'od.diskon,'
@@ -432,12 +426,12 @@ object frmBayar: TfrmBayar
       'oh.tagihan,'
       'od.harga - (od.harga * od.diskon/100) harga_total,'
       'oh.disc_pct,'
-      'case oh.flgLunas when '#39'Y'#39' then '#39'LUNAS'#39
-      'else '#39'BELUM LUNAS'#39
-      'end flgLunas,'
+      'cast(case oh.flgLunas when ''Y'' then ''LUNAS'''
+      'else ''BELUM LUNAS'''
+      'end as varchar) flgLunas,'
       'p.hp,'
-      'p.catatan catatan_pasien,'
-      'IFNULL(sum(um.uang_muka),0) uang_muka'
+      'cast(p.catatan as varchar) catatan_pasien,'
+      'COALESCE(sum(um.uang_muka),0) uang_muka'
       'from'
       'order_detail od'
       'LEFT JOIN order_header oh ON od.header_id = oh.id'
@@ -458,34 +452,30 @@ object frmBayar: TfrmBayar
       'LEFT JOIN pembayaran pb ON oh.pembayaran_id = pb.id'
       'LEFT JOIN test t ON od.test_id = t.id'
       'LEFT JOIN asal_pasien ap ON oh.asal_pasien_id = ap.id'
-      
-        'LEFT JOIN ansuransi_pasien anp ON oh.ansuransi_pasien_id = anp.i' +
-        'd'
+      'LEFT JOIN ansuransi_pasien anp ON oh.ansuransi_pasien_id = anp.id'
       'LEFT JOIN aguser au ON pb.user_id = au.id'
       'LEFT JOIN perujuk prj ON oh.perujuk_id = prj.id'
       'where'
       'od.header_id = :header_id'
-      
-        'group by od.header_id,t.level,t.nama,od.harga, od.cetak_nota,t.a' +
-        'da_harga,'
-      'oh.nomor,CONCAT(pr.nama,'#39' '#39',p.nama),p.telepon,d.nama,tp.nama ,'
-      
-        'p.alamat, pb.jumlah,p.noreg ,oh.catatan,ap.nama , anp.nama , au.' +
-        'user_name,'
+      'group by od.header_id,t.level,t.nama,od.harga, od.cetak_nota,t.ada_harga,'
+      'oh.nomor,CONCAT(pr.nama,'' '',p.nama),p.telepon,d.nama,tp.nama ,'
+      'p.alamat, pb.jumlah,p.noreg ,oh.catatan,ap.nama , anp.nama , au.user_name,'
       'prj.nama,oh.tanggal,'
       'od.diskon,'
       'oh.disc_amount,'
       'oh.sub_total,'
-      'oh.tagihan'
-      'order by t.kode')
+      'oh.tagihan,'
+      'oh.disc_pct,oh.flgLunas,p.hp,p.catatan,t.kode'
+      'order by t.kode'
+    )
     Left = 88
     Top = 144
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '834478'
+        Value = 834478
       end>
     object qPrintheader_id: TIntegerField
       AutoGenerateValue = arDefault
@@ -495,7 +485,7 @@ object frmBayar: TfrmBayar
     object qPrintlevel: TIntegerField
       AutoGenerateValue = arDefault
       FieldName = 'level'
-      Origin = '`level`'
+      Origin = 'level'
       ProviderFlags = []
       ReadOnly = True
     end
@@ -707,13 +697,13 @@ object frmBayar: TfrmBayar
       ProviderFlags = []
       ReadOnly = True
     end
-    object qPrintcatatan_pasien: TMemoField
+    object qPrintcatatan_pasien: TStringField
       AutoGenerateValue = arDefault
       FieldName = 'catatan_pasien'
       Origin = 'catatan'
       ProviderFlags = []
       ReadOnly = True
-      BlobType = ftMemo
+      Size = 8192
     end
     object qPrintuang_muka: TFMTBCDField
       AutoGenerateValue = arDefault
@@ -738,13 +728,9 @@ object frmBayar: TfrmBayar
   object qKuintansi: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select pb.nomor no_kuitansi,oh.nomor,p.noreg, p.nama, pb.jumlah,' +
-        'tb.nama tipe_bayar, u.user_name user, pb.tanggal,'
+      'select pb.nomor no_kuitansi,oh.nomor,p.noreg, p.nama, pb.jumlah,tb.nama tipe_bayar, u.user_name user, pb.tanggal,'
       ' tp.nama tipe_pasien, d.nama dokter,p.alamat,p.telepon,p.hp,'
-      
-        'pb.tagihan,CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now()),'#39 +
-        ' th'#39') usia,p.tanggal_lahir,'
+      'pb.tagihan,cast(CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'' th'') as varchar) usia,p.tanggal_lahir,'
       'pf.nama prefix,jk.nama jenis_kelamin'
       'from'
       'order_header oh,'
@@ -765,15 +751,16 @@ object frmBayar: TfrmBayar
       'and pb.user_id = u.id'
       'and oh.tipe_pasien_id = tp.id'
       'and oh.dokter_id = d.id'
-      'and oh.id = :header_id')
+      'and oh.id = :header_id'
+    )
     Left = 88
     Top = 224
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '817008'
+        Value = 817008
       end>
     object qKuintansinomor: TStringField
       AutoGenerateValue = arDefault
@@ -908,9 +895,9 @@ object frmBayar: TfrmBayar
     ParamData = <
       item
         Name = 'ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object cmdCallForm: TFDCommand
@@ -979,9 +966,9 @@ object frmBayar: TfrmBayar
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end
       item
         Name = 'TEST_KODE'
@@ -996,7 +983,7 @@ object frmBayar: TfrmBayar
       'SELECT h.nomor,tb.suffix,p.nama,p.tanggal_lahir,'
       'p.nama,ap.nama asal_pasien,tb.nama tube,'
       
-        'p.noreg,p.nomor_mr,jk.nama jenis_kelamin ,group_concat(t.nama , ' +
+        'p.noreg,p.nomor_mr,jk.nama jenis_kelamin ,string_agg(t.nama , ' +
         #39' '#39') tests'
       'FROM'
       'order_detail d'
@@ -1018,9 +1005,9 @@ object frmBayar: TfrmBayar
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object QNoLabCari: TFDQuery

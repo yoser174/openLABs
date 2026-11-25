@@ -69,6 +69,8 @@ object frmHargaEdit: TfrmHargaEdit
     Color = clWindow
     TabOrder = 4
     OnClick = btnSimpanClick
+    Images = UniMainModule.NativeIcons
+    ImageIndex = 0
   end
   object QTipePasien: TFDQuery
     Connection = UniMainModule.FDConnection1

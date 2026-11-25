@@ -141,7 +141,7 @@ begin
     'order_header.ket_tgl_selesai,order_header.ket_tgl_selesai_date ' +
     'from order_header left join pasien on order_header.pasien_id = pasien.id '
     + 'left join dokter on order_header.dokter_id = dokter.id ' +
-    'where order_header.tanggal like ' +
+    'where to_char(order_header.tanggal,'#39'YYYY-MM-DD'#39') like ' +
     QuotedStr(frmStatusHasilPembayaran.edTgl.Text + '%') +
     ' and order_header.nomor like ' +
     QuotedStr('%' + frmStatusHasilPembayaran.edNomor.Text) +
@@ -172,7 +172,7 @@ begin
             cmdAmbilHasil.ParamByName('id').AsInteger :=
               qStatus.FieldByName('id').AsInteger;
             cmdAmbilHasil.ParamByName('user_ambil_hasil').AsString :=
-              UniApplication.Cookies.GetCookie('UserId');
+              UniMainModule.UserId;
             cmdAmbilHasil.Active := True;
             refreshData();
           end;
@@ -270,7 +270,6 @@ procedure TfrmStatusHasilPembayaran.edDtlClick(Sender: TObject);
 var
   I, J: Integer;
   fTotal, fSubTotal, fDiscAmount: Currency;
-  tmpStr: String;
 begin
   frmPendaftaran.call_form := 'status_hasil';
   // pasien
@@ -282,10 +281,10 @@ begin
     ', p.nama) nama,k.nama kelamin,p.telepon,p.hp,p.noreg,p.wilayah,CONCAT(p.telepon,'
     + QuotedStr('/') + ',p.hp) tlp ';
   QPasien.SQL.Text := QPasien.SQL.Text +
-    ' , oh.catatan,oh.diagnosa,p.alamat, CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'
+    ' , oh.catatan,oh.diagnosa,p.alamat, CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'
     + QuotedStr(' th ') +
-    ',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,' + QuotedStr(' bl ')
-    + ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur  ';
+    ',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,' + QuotedStr(' bl ')
+    + ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )) as umur  ';
   QPasien.SQL.Text := QPasien.SQL.Text +
     ' from order_header oh,ruangan_pasien rp, ansuransi_pasien an, asal_pasien ap, urgency u,tipe_hasil th,tipe_pasien tp,dokter d,pasien p, prefix pf, jenis_kelamin k ';
   QPasien.SQL.Text := QPasien.SQL.Text +
@@ -357,6 +356,7 @@ begin
   frmPendaftaran.GrdPemeriksaan.ColWidths[3] := 50;
 
   I := 1;
+  fTotal := 0;
   qDetail.First;
   while not qDetail.Eof do
   begin
@@ -367,23 +367,12 @@ begin
     frmPendaftaran.GrdPemeriksaan.Cells[1, I] :=
       qDetail.FieldByName('nama_test').AsString;
     frmPendaftaran.GrdPemeriksaan.Cells[2, I] :=
-      FormatFloat('#,##0.00', StrToFloat(qDetail.FieldByName('harga')
-      .AsString));
+      FormatFloat('#,##0.00', qDetail.FieldByName('harga').AsFloat);
     frmPendaftaran.GrdPemeriksaan.Cells[3, I] :=
       qDetail.FieldByName('cito').AsString;
+    fTotal := fTotal + qDetail.FieldByName('harga').AsCurrency;
     qDetail.Next;
     I := I + 1;
-  end;
-
-  // calculate total
-  // calculate total
-  fTotal := 0;
-  for I := 1 to frmPendaftaran.GrdPemeriksaan.RowCount do
-  begin
-    tmpStr := frmPendaftaran.GrdPemeriksaan.Cells[2, I];
-    tmpStr := StringReplace(tmpStr, ',', '', [rfReplaceAll]);
-    if tmpStr <> '' then
-      fTotal := fTotal + StrToFloat(tmpStr);
   end;
 
   frmPendaftaran.edSubTotal.Text := FormatFloat('#,##0.00', fTotal);
@@ -392,9 +381,8 @@ begin
   frmPendaftaran.edDiscount.Text := FormatFloat('#,##0.00',
     QPasien.FieldByName('disc_pct').AsFloat);
 
-  fSubTotal := StrToFloat(StringReplace(frmPendaftaran.edSubTotal.Text, ',', '',
-    [rfReplaceAll]));
-  fDiscAmount := fSubTotal * StrToFloat(frmPendaftaran.edDiscount.Text) / 100;
+  fSubTotal := fTotal;
+  fDiscAmount := fSubTotal * QPasien.FieldByName('disc_pct').AsFloat / 100;
   frmPendaftaran.edDiscAmount.Text := FormatFloat('#,##0.00', fDiscAmount);
   frmPendaftaran.edTotal.Text := FormatFloat('#,##0.00',
     fSubTotal - fDiscAmount);
@@ -435,16 +423,8 @@ end;
 
 procedure TfrmStatusHasilPembayaran.edKuitansiClick(Sender: TObject);
 begin
-  frmKuitansi.ShowModal();
-  if frmKuitansi.qKuintansiRows.Active then
-    frmKuitansi.qKuintansiRows.Active := False;
-  frmKuitansi.qKuintansiRows.ParamByName('header_id').Value :=
-    qStatus.FieldByName('id').AsString;
-  frmKuitansi.qKuintansiRows.Active := True;
-  frmKuitansi.edNama.Text := qStatus.FieldByName('nama').AsString;
-
-  // showmessage(qStatus.FieldByName('id').AsString);
-
+  frmKuitansi.OpenForOrder(qStatus.FieldByName('id').AsString,
+    qStatus.FieldByName('nama').AsString);
 end;
 
 procedure TfrmStatusHasilPembayaran.edLblClick(Sender: TObject);

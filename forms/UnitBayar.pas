@@ -1,4 +1,4 @@
-unit UnitBayar;
+﻿unit UnitBayar;
 
 interface
 
@@ -100,7 +100,7 @@ type
     qPrintdisc_pct: TBCDField;
     qPrintflgLunas: TStringField;
     qPrinthp: TStringField;
-    qPrintcatatan_pasien: TMemoField;
+    qPrintcatatan_pasien: TStringField;
     qPrintuang_muka: TFMTBCDField;
     QSave: TFDQuery;
     QSave2: TFDQuery;
@@ -144,6 +144,7 @@ type
     procedure rbManualClick(Sender: TObject);
   private
     { Private declarations }
+    procedure HandleShortcutKey(Key: Word);
   var
     order_hdr_id: integer;
 
@@ -167,58 +168,19 @@ implementation
 
 uses
   MainModule, uniGUIApplication, UnitFODaftar, ServerModule,
-  UnitReportDisplay, UnitFOHomeService, UnitQz, System.NetEncoding;
+  UnitReportDisplay, UnitFOHomeService, UnitQz, UnitUtils, UnitLabelService,
+  UnitOrderService, System.NetEncoding;
 
 procedure insert_pembayaran(flg_first: string);
 var
-  xnow, pf1, pf2, pf1_NoNota, pf2_NoNota, NoNota_length, NoNota_max,
-    reset_nonota, last_nonota, nomor_nota: string;
+  nomor_nota: string;
   pembayaran_id: integer;
 begin
   with frmBayar do
   begin
     // Nota
-    QSave.SQL.Text := 'lock tables penomoran write';
-    QSave.ExecSQL;
-
-    if QSave.Active then
-      QSave.Active := False;
-    QSave.SQL.Text :=
-      'select pf1_NoNota,pf2_NoNota,NoNota_length,NoNota_max,reset_nonota,left(last_nonota,10) as last_nonota,left(now(),10) as xnow '
-      + ' from penomoran';
-    QSave.Active := True;
-    pf1_NoNota := QSave.FieldByName('pf1_NoNota').AsString;
-    pf2_NoNota := QSave.FieldByName('pf2_NoNota').AsString;
-    NoNota_length := QSave.FieldByName('NoNota_length').AsString;
-    NoNota_max := QSave.FieldByName('NoNota_max').AsString;
-    reset_nonota := QSave.FieldByName('reset_nonota').AsString;
-    last_nonota := QSave.FieldByName('last_nonota').AsString;
-    xnow := QSave.FieldByName('xnow').AsString;
-
-    if last_nonota <> xnow then
-    begin
-      FDcmd.CommandText.Text :=
-        'update penomoran set NoNota_max = 1,last_nonota=now(),reset_nonota = '
-        + NoNota_max;
-      FDcmd.Execute();
-      NoNota_max := '1';
-    end;
-
-    if QSave.Active then
-      QSave.Active := False;
-    QSave.SQL.Text := 'select ' + pf2_NoNota + ' as pf2';
-    QSave.Active := True;
-    pf2 := QSave.FieldByName('pf2').AsString;
-
-    nomor_nota := pf1 + pf2 + Format('%.*d', [StrToInt(NoNota_length),
-      StrToInt(NoNota_max)]);
-
-    FDcmd.CommandText.Text := 'update penomoran set NoNota_max = ' +
-      IntToSTr(StrToInt(NoNota_max) + 1) + ',last_nonota=now()';
-    FDcmd.Execute();
-
-    QSave.SQL.Text := 'unlock tables';
-    QSave.ExecSQL;
+    nomor_nota := NextPenomoranCode(QSave, FDcmd, 'pf1_nonota', 'pf2_nonota',
+      'nonota_length', 'nonota_max', 'reset_nonota', 'last_nonota', '', False);
 
     if QSave.Active then
       QSave.Active := False;
@@ -234,8 +196,7 @@ begin
     QSave.SQL.Text :=
       'insert into pembayaran(tanggal,user_id,order_header_id,tipe_bayar_id,jumlah,charge,nomor,flg_first,tagihan) '
       + ' values(now(),:user_id,:order_header_id,:tipe_bayar_id,:jumlah,:charge,:nomor,:flg_first,:tagihan)';
-    QSave.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
+    QSave.ParamByName('user_id').Value := UniMainModule.UserIdInt;
     QSave.ParamByName('order_header_id').Value := order_hdr_id;
     QSave.ParamByName('tipe_bayar_id').Value := qJenisPemb.FieldByName('id')
       .AsInteger;
@@ -252,12 +213,12 @@ begin
     if QSave.Active then
       QSave.Active := False;
     QSave.Params.Clear;
-    QSave.SQL.Text := 'select last_insert_id() as lid  from pembayaran';
+    QSave.SQL.Text := 'select lastval() as lid';
     QSave.Active := True;
     pembayaran_id := QSave.FieldByName('lid').AsInteger;
 
     if QSave.Active then
-      QSave.Active := True;
+      QSave.Active := False;
     QSave.Params.Clear;
     QSave.Params.Add.Name := 'pembayaran_id';
     QSave.Params.Add.Name := 'tagihan';
@@ -296,9 +257,8 @@ begin
       'insert into order_status_time (order_header_id,tanggal,order_status_id,user_id,keterangan) '
       + ' values (:order_header_id,now(),:order_status_id,:user_id,:keterangan )';
     QSave.ParamByName('order_header_id').Value := order_hdr_id;
-    QSave.ParamByName('order_status_id').Value := '1';
-    QSave.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
+    QSave.ParamByName('order_status_id').Value := 1;
+    QSave.ParamByName('user_id').Value := UniMainModule.UserIdInt;
     QSave.ParamByName('keterangan').Value := 'disc : ' +
       FloatToStr(StrToFloat(StringReplace(frmFODaftar.edDiscount.Text, ',', '',
       [rfReplaceAll]))) + '%';
@@ -469,9 +429,10 @@ var
   kode, test_id, test_kode, level, cetak_nota, cetak_hasil, ada_hasil,
     nama_test, harga, nilai_normal, hasil, hasil_si, flg_susul, status_id,
     nilai_normal_auto, nilai_normal_min, nilai_normal_max, rujukan, tmpSQL,
-    urgency_id: string;
+    urgency_id, ErrMsg: string;
   b_baru: boolean;
 begin
+  ErrMsg := '';
   urgency_id := '1';
 
   // // ambil header
@@ -580,7 +541,7 @@ begin
           frmBayar.cmdLogging.ParamByName('order_status_id').AsInteger := 1;
           // Baru
           frmBayar.cmdLogging.ParamByName('user_id').AsString :=
-            UniApplication.Cookies.GetCookie('UserId');
+            UniMainModule.UserId;
           frmBayar.cmdLogging.ParamByName('keterangan').AsString :=
             'Tambah pemeriksaan : ' + test_kode + ' (' + nama_test + ')';
           frmBayar.cmdLogging.Execute();
@@ -638,12 +599,16 @@ begin
   except
     on E: Exception do
     begin
-      frmBayar.showMessage(E.ClassName + ' error raised, with message : ' +
-        E.Message);
-      UniMainModule.FDConnection1.Rollback;
+      ErrMsg := E.ClassName + ' error raised, with message : ' +
+        E.Message;
+      if UniMainModule.FDConnection1.InTransaction then
+        UniMainModule.FDConnection1.Rollback;
     end;
 
   end;
+
+  if ErrMsg <> '' then
+    frmBayar.ShowMessageN(ErrMsg);
 
 end;
 
@@ -726,65 +691,26 @@ begin
   end;
 end;
 
-function terbilang(dNumber: Extended): string;
-const
-  aNum: array [1 .. 9] of String = ('satu', 'dua', 'tiga', 'empat', 'lima',
-    'enam', 'tujuh', 'delapan', 'sembilan');
-  aUnit: array [1 .. 5] of String = ('trilyun', 'milyar', 'juta', 'ribu', '');
-var
-  iCount, iDigit1, iDigit2, iDigit3: integer;
-  sNum2Str, s3Digit, sWord: string;
+procedure TfrmBayar.HandleShortcutKey(Key: Word);
 begin
-
-  Result := '';
-  if (dNumber = 0) then
-    Exit;
-  sNum2Str := Copy(Format('%18.2f', [dNumber]), 1, 15);
-  for iCount := 1 to 5 do
-  begin
-    s3Digit := Copy(sNum2Str, iCount * 3 - 2, 3);
-    if (StrToIntDef(s3Digit, 0) <> 0) then
-    begin
-      sWord := '';
-      iDigit1 := StrToIntDef(Copy(s3Digit, 1, 1), 0);
-      iDigit2 := StrToIntDef(Copy(s3Digit, 2, 1), 0);
-      iDigit3 := StrToIntDef(Copy(s3Digit, 3, 1), 0);
-      case iDigit1 of
-        2 .. 9:
-          sWord := sWord + aNum[iDigit1] + ' ratus ';
-        1:
-          sWord := sWord + 'seratus ';
-      end; { case }
-
-      case iDigit2 of
-        2 .. 9:
-          sWord := sWord + aNum[iDigit2] + ' puluh ';
-        1:
-          case iDigit3 of
-            2 .. 9:
-              sWord := sWord + aNum[iDigit3] + ' belas ';
-            1:
-              sWord := sWord + 'sebelas ';
-            0:
-              sWord := sWord + 'sepuluh ';
-          end; { case }
-      end; { case }
-
-      if (iDigit2 <> 1) then
-        case iDigit3 of
-          2 .. 9:
-            sWord := sWord + aNum[iDigit3] + ' ';
-          1:
-            if (iCount = 4) and ((iDigit1 + iDigit2) = 0) then
-              sWord := sWord + 'se'
-            else
-              sWord := sWord + 'satu ';
-        end;
-      Result := Result + sWord + aUnit[iCount] + ' ';
-    end;
+  case Key of
+    VK_F1:
+      edSaveClick(self);
+    VK_F2:
+      edCancelClick(self);
+    VK_F3:
+      edPrintClick(self);
+    VK_F4:
+      btnExitClick(self);
+    VK_F5:
+      btnBayarPenuhClick(self);
+    VK_F7:
+      btnLabelClick(self);
+    VK_F11:
+      btnKuitansiClick(self);
+    VK_ESCAPE:
+      Close;
   end;
-  while Result[Length(Result)] = ' ' do
-    SetLength(Result, Length(Result) - 1);
 end;
 
 procedure Hitung();
@@ -941,22 +867,7 @@ end;
 procedure TfrmBayar.cbJenisKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.cbJenisKeyUp(Sender: TObject; var Key: Word;
@@ -964,8 +875,6 @@ procedure TfrmBayar.cbJenisKeyUp(Sender: TObject; var Key: Word;
 begin
   if Key = VK_F5 then
     BayarPenuh();
-  if Key = VK_F1 then
-    edSaveClick(self);
   if Key = VK_F1 then
     edSaveClick(self);
   if Key = VK_ESCAPE then
@@ -980,22 +889,7 @@ end;
 procedure TfrmBayar.edChargeKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.edChargeKeyPress(Sender: TObject; var Key: Char);
@@ -1017,23 +911,7 @@ procedure TfrmBayar.edPembayaranKeyDown(Sender: TObject; var Key: Word;
 begin
   if (Key = VK_RETURN) and (edPembayaran.Text <> '') then
     Hitung();
-
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.edPrintClick(Sender: TObject);
@@ -1120,10 +998,9 @@ end;
 
 procedure TfrmBayar.edSaveClick(Sender: TObject);
 var
-  pf1_nolab, pf2_nolab, nolab_length, nolab_max, reset_nolab, last_nolab, xnow,
-    pf1, pf2, nomor: string;
-  I, test_id, pembayaran_id: integer;
+  nomor: string;
   fUangMuka: Currency;
+  DeliveryOpts: array [0 .. 4] of TDeliveryOption;
 begin
   ShowMask('Loading');
   uniSession.Synchronize();
@@ -1156,73 +1033,13 @@ begin
       UniMainModule.FDConnection1.StartTransaction;
       if QSave.Active then
         QSave.Active := False;
-      QSave.SQL.Text := 'set autocommit=0';
-      QSave.ExecSQL;
-      QSave.SQL.Text :=
-        'SET SESSION TRANSACTION ISOLATION LEVEL READ UNCOMMITTED';
-      QSave.ExecSQL;
 
       if rbAuto.Checked then
-      begin
-        // Automatic No LAB
-        if QSave.Active then
-          QSave.Active := False;
-        QSave.SQL.Text :=
-          'select pf1_nolab, pf2_nolab,nolab_length,nolab_max, reset_nolab,left(last_nolab,10) as last_nolab,left(now(),10) as xnow '
-          + ' from penomoran where organisasi_id = ' +
-          UniApplication.Cookies.GetCookie('OrganisasiId');
-        QSave.Active := True;
-
-        pf1_nolab := QSave.FieldByName('pf1_nolab').AsString;
-        pf2_nolab := QSave.FieldByName('pf2_nolab').AsString;
-        nolab_length := QSave.FieldByName('nolab_length').AsString;
-        nolab_max := QSave.FieldByName('nolab_max').AsString;
-        reset_nolab := QSave.FieldByName('reset_nolab').AsString;
-        last_nolab := QSave.FieldByName('last_nolab').AsString;
-        xnow := QSave.FieldByName('xnow').AsString;
-
-        if last_nolab <> xnow then
-        begin
-          FDcmd.CommandText.Text :=
-            'update penomoran set nolab_max = 1,last_nolab=now(),reset_nolab = '
-            + nolab_max + ' where organisasi_id = ' +
-            UniApplication.Cookies.GetCookie('OrganisasiId');
-          FDcmd.Execute();
-          nolab_max := '1';
-        end;
-
-        pf1 := '';
-        if pf1_nolab <> '' then
-        begin
-          if QSave.Active then
-            QSave.Active := False;
-          QSave.SQL.Text := 'select ' + pf1_nolab + ' as pf1';
-          QSave.Active := True;
-          pf1 := QSave.FieldByName('pf1').AsString;
-        end;
-
-        if QSave.Active then
-          QSave.Active := False;
-        QSave.SQL.Text := 'select ' + pf2_nolab + ' as pf2';
-        QSave.Active := True;
-        pf2 := QSave.FieldByName('pf2').AsString;
-
-        QSave.SQL.Text := 'update penomoran set nolab_max = ' +
-          IntToSTr(StrToInt(nolab_max) + 1) + ',last_nolab=now()' +
-          ' where organisasi_id = ' + UniApplication.Cookies.GetCookie
-          ('OrganisasiId');
-        QSave.ExecSQL;
-        QSave.SQL.Text := 'unlock tables';
-        QSave.ExecSQL;
-
-        nomor := pf1 + pf2 + Format('%.*d', [StrToInt(nolab_length),
-          StrToInt(nolab_max)]);
-      end
+        nomor := NextPenomoranCode(QSave, FDcmd, 'pf1_nolab', 'pf2_nolab',
+          'nolab_length', 'nolab_max', 'reset_nolab', 'last_nolab',
+          UniMainModule.OrganisasiId, True)
       else
-      begin
-        // Manual no Lab
         nomor := edNoLab.Text;
-      end;
 
       QSave.Params.Clear;
       QSave.Params.Add.Name := 'pasien_id';
@@ -1268,16 +1085,14 @@ begin
       QSave.ParamByName('cetak').Value := '0';
       QSave.ParamByName('urgency_id').Value := '1';
       QSave.ParamByName('ket_tgl_selesai').Value := '';
-      QSave.ParamByName('organisasi_id').Value :=
-        UniApplication.Cookies.GetCookie('OrganisasiId');
-      QSave.ParamByName('lokasi_id').Value := UniApplication.Cookies.GetCookie
-        ('LokasiId');
+      QSave.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
+      QSave.ParamByName('lokasi_id').Value := UniMainModule.LokasiId;
       QSave.ExecSQL;
 
       if QSave.Active then
         QSave.Active := False;
       QSave.Params.Clear;
-      QSave.SQL.Text := 'select last_insert_id() as lid from order_header';
+      QSave.SQL.Text := 'select lastval() as lid';
       QSave.Active := True;
       order_hdr_id := QSave.FieldByName('lid').AsInteger;
       read_insert_detail();
@@ -1391,103 +1206,34 @@ begin
         FDcmd.Execute();
       end;
 
-      // email
-      if frmFODaftar.cbHasilEmail.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_hdr_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'email';
-        FDcmd.ParamByName('data').Value := frmFODaftar.edHasilEmail.Text;
-        FDcmd.Execute();
-      end;
+      DeliveryOpts[0].Enabled := frmFODaftar.cbHasilEmail.Checked;
+      DeliveryOpts[0].Metode := 'email';
+      DeliveryOpts[0].Data := frmFODaftar.edHasilEmail.Text;
+      DeliveryOpts[0].LogText := '';
 
-      // whatsapp
-      if frmFODaftar.cbHasilWa.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_hdr_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'whatsapp';
-        FDcmd.ParamByName('data').Value := frmFODaftar.edHasilWa.Text;
-        FDcmd.Execute();
-      end;
+      DeliveryOpts[1].Enabled := frmFODaftar.cbHasilWa.Checked;
+      DeliveryOpts[1].Metode := 'whatsapp';
+      DeliveryOpts[1].Data := frmFODaftar.edHasilWa.Text;
+      DeliveryOpts[1].LogText := '';
 
-      // ambil sendiri
-      if frmFODaftar.cbHasilAmbil.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_hdr_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'ambil';
-        FDcmd.ParamByName('data').Value := '';
-        FDcmd.Execute();
-      end;
+      DeliveryOpts[2].Enabled := frmFODaftar.cbHasilAmbil.Checked;
+      DeliveryOpts[2].Metode := 'ambil';
+      DeliveryOpts[2].Data := '';
+      DeliveryOpts[2].LogText := '';
 
-      // perujuk
-      if frmFODaftar.cbKirimPerujuk.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_hdr_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'perujuk';
-        FDcmd.ParamByName('data').Value := frmFODaftar.edDokter.Text;
-        FDcmd.Execute();
-      end;
+      DeliveryOpts[3].Enabled := frmFODaftar.cbKirimPerujuk.Checked;
+      DeliveryOpts[3].Metode := 'perujuk';
+      DeliveryOpts[3].Data := frmFODaftar.edDokter.Text;
+      DeliveryOpts[3].LogText := '';
 
-      // rumah
-      if frmFODaftar.cbKirimRumah.Checked then
-      begin
-        FDcmd.Params.Clear;
-        FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_hdr_id;
-        FDcmd.Params.Add.Name := 'metode';
-        FDcmd.Params.Add.Name := 'data';
-        FDcmd.CommandText.Text :=
-          'INSERT INTO order_pengiriman_hasil (header_id,metode,data) VALUES (:header_id,:metode,:data)';
-        FDcmd.ParamByName('metode').Value := 'rumah';
-        FDcmd.ParamByName('data').Value := '';
-        FDcmd.Execute();
-      end;
+      DeliveryOpts[4].Enabled := frmFODaftar.cbKirimRumah.Checked;
+      DeliveryOpts[4].Metode := 'rumah';
+      DeliveryOpts[4].Data := '';
+      DeliveryOpts[4].LogText := '';
 
-      // interview
-      for I := 1 to frmFODaftar.grdInterview.RowCount do
-      begin
-        if frmFODaftar.grdInterview.Cells[0, I] <> '' then
-        begin
-          FDcmd.Params.Clear;
-          FDcmd.Params.Add.Name := 'header_id';
-          FDcmd.ParamByName('header_id').Value := order_hdr_id;
-          FDcmd.Params.Add.Name := 'pertanyaan';
-          FDcmd.Params.Add.Name := 'jawaban';
-          FDcmd.Params.Add.Name := 'user_id';
-          FDcmd.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-            ('UserId');
-          FDcmd.CommandText.Text :=
-            'INSERT INTO order_interview (header_id,pertanyaan,jawaban,user_id) VALUES (:header_id,:pertanyaan,:jawaban,:user_id)';
-          FDcmd.ParamByName('pertanyaan').Value :=
-            frmFODaftar.grdInterview.Cells[0, I];
-          FDcmd.ParamByName('jawaban').Value :=
-            frmFODaftar.grdInterview.Cells[1, I];
-          FDcmd.Execute();
-        end;
-      end;
+      SaveOrderDeliveryOptions(FDcmd, order_hdr_id, DeliveryOpts);
+      SaveOrderInterviews(FDcmd, order_hdr_id, frmFODaftar.grdInterview,
+        UniMainModule.UserId);
 
       // tipe sample
       FDcmd.Params.Clear;
@@ -1542,14 +1288,6 @@ begin
       edPembayaran.Enabled := False;
       edSisa.Enabled := False;
       edTagihan.Enabled := False;
-
-      QSave.Params.Clear;
-      QSave.SQL.Text := 'COMMIT';
-      QSave.ExecSQL;
-
-      QSave.Params.Clear;
-      QSave.SQL.Text := 'SET AUTOCOMMIT = 1 ';
-      QSave.ExecSQL;
 
       UniMainModule.FDConnection1.Commit;
 
@@ -1647,14 +1385,6 @@ begin
 
       rbNomor.Enabled := False;
 
-      QSave.Params.Clear;
-      QSave.SQL.Text := 'COMMIT';
-      QSave.ExecSQL;
-
-      QSave.Params.Clear;
-      QSave.SQL.Text := 'SET AUTOCOMMIT = 1 ';
-      QSave.ExecSQL;
-
       UniMainModule.FDConnection1.Commit;
 
       // update uang muka
@@ -1690,64 +1420,19 @@ end;
 procedure TfrmBayar.edSisaKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.edTotalBayarKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.edTOtalKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.frxRepKuitansiGetValue(const VarName: string;
@@ -1781,106 +1466,24 @@ end;
 
 procedure TfrmBayar.btnLabelClick(Sender: TObject);
 var
-  js, zpl: string;
+  ErrMsg: string;
 begin
+  ErrMsg := '';
   try
-    if qKuintansi.Active then
-      qKuintansi.Active := False;
-    if not(order_hdr_id > 0) then
+    if not (order_hdr_id > 0) then
       order_hdr_id := order_id;
-    qKuintansi.ParamByName('header_id').AsInteger := order_hdr_id;
-    qKuintansi.Active := True;
-
-    // ambil string zpl
-    if Qzpl.Active then
-      Qzpl.Active := False;
-    Qzpl.SQL.Text := 'SELECT value_text FROM parameters WHERE name = ' +
-      QuotedStr('ZPL_LABEL_ORDER');
-    Qzpl.Active := True;
-    zpl := Qzpl.FieldByName('value_text').AsString;
-
-    // frxLabel.PrintOptions.ShowDialog := False;
-    // frxLabel.ShowProgress := False;
-    //
-    // frxLabel.EngineOptions.SilentMode := True;
-    // frxLabel.EngineOptions.DestroyForms := False;
-    //
-    // frxPDFExport1.Background := True;
-    // frxPDFExport1.ShowProgress := False;
-    // frxPDFExport1.ShowDialog := False;
-    // frxPDFExport1.filename := UniServerModule.NewCacheFileUrl(False, 'pdf', '',
-    // '', Result, True);
-    // frxPDFExport1.DefaultPath := '';
-    //
-    // frxLabel.PreviewOptions.AllowEdit := False;
-    // frxLabel.PrepareReport;
-    // frxLabel.Export(frxPDFExport1);
-
-    js := printLabel(qKuintansi.FieldByName('nomor').AsString,
-      qKuintansi.FieldByName('prefix').AsString + qKuintansi.FieldByName('nama')
-      .AsString, qKuintansi.FieldByName('usia').AsString,
-      qKuintansi.FieldByName('tanggal_lahir').AsString,
-      qKuintansi.FieldByName('alamat').AsString,
-      qKuintansi.FieldByName('tanggal').AsString, qKuintansi.FieldByName('hp')
-      .AsString, qKuintansi.FieldByName('dokter').AsString,
-      qKuintansi.FieldByName('jenis_kelamin').AsString, zpl);
-
-    uniSession.AddJS(js);
-    sleep(100);
-
-
-    // print tabung disini
-
-    // ambil string zpl
-    if Qzpl.Active then
-      Qzpl.Active := False;
-    Qzpl.SQL.Text := 'SELECT value_text FROM parameters WHERE name = ' +
-      QuotedStr('ZPL_LABEL_SAMPEL');
-    Qzpl.Active := True;
-    zpl := Qzpl.FieldByName('value_text').AsString;
-
-    if QTubes.Active then
-      QTubes.Active := False;
-    QTubes.ParamByName('header_id').Value := order_hdr_id;
-    QTubes.Active := True;
-
-    QTubes.First;
-    while not QTubes.Eof do
-    begin
-
-      js := printTubeLabel(QTubes.FieldByName('nomor').AsString,
-        QTubes.FieldByName('suffix').AsString, QTubes.FieldByName('nama')
-        .AsString, QTubes.FieldByName('tanggal_lahir').AsString,
-        QTubes.FieldByName('asal_pasien').AsString, QTubes.FieldByName('tube')
-        .AsString, QTubes.FieldByName('noreg').AsString,
-        QTubes.FieldByName('nomor_mr').AsString, QTubes.FieldByName('tests')
-        .AsString, QTubes.FieldByName('jenis_kelamin').AsString, zpl);
-
-      uniSession.AddJS(js);
-      sleep(100);
-
-      QTubes.Next;
-
-    end;
-
-
-
-
-
-
-    // js := printTubeLabel(no_lab: string; suffix_tube: string;
-    // nama_pasien: string; tanggal_lahir: string; asal_pasien: string;
-    // nama_tube: string; no_rm: string; no_rm1: string; test: string;
-    // gender: string; zpl: string): string;
-
+    PrintOrderAndTubeLabels(order_hdr_id, qKuintansi, QTubes);
   except
     on E: Exception do
     begin
-      frmBayar.showMessage(E.ClassName + ' error raised, with message : ' +
-        E.Message);
-      UniMainModule.FDConnection1.Rollback;
+      ErrMsg := E.ClassName + ' error raised, with message : ' +
+        E.Message;
+      if UniMainModule.FDConnection1.InTransaction then
+        UniMainModule.FDConnection1.Rollback;
     end;
   end;
+  if ErrMsg <> '' then
+    frmBayar.ShowMessageN(ErrMsg);
 end;
 
 procedure TfrmBayar.btnExitClick(Sender: TObject);
@@ -1916,8 +1519,7 @@ begin
     cmdCallForm.CommandText.Text := 'update home_service set flg_proses=' +
       QuotedStr('Y') +
       ',proses_user_id = :user_id,order_header_id = :order_header_id where  id = :id ';
-    cmdCallForm.ParamByName('user_id').AsString :=
-      UniApplication.Cookies.GetCookie('UserId');
+    cmdCallForm.ParamByName('user_id').AsInteger := UniMainModule.UserIdInt;
     cmdCallForm.ParamByName('order_header_id').AsInteger := order_id;
     cmdCallForm.ParamByName('id').AsInteger := frmFODaftar.home_service_id;
     cmdCallForm.Active := True;
@@ -1936,44 +1538,13 @@ end;
 procedure TfrmBayar.UniFormKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
-
+  HandleShortcutKey(Key);
 end;
 
 procedure TfrmBayar.edTagihanKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 begin
-  if Key = VK_F1 then
-    edSaveClick(self);
-  if Key = VK_F2 then
-    edCancelClick(self);
-  if Key = VK_F3 then
-    edPrintClick(self);
-  if Key = VK_F4 then
-    btnExitClick(self);
-  if Key = VK_F5 then
-    btnBayarPenuhClick(self);
-  if Key = VK_F7 then
-    btnLabelClick(self);
-  if Key = VK_F11 then
-    btnKuitansiClick(self);
-  if Key = VK_ESCAPE then
-    Close;
+  HandleShortcutKey(Key);
 end;
 
 end.

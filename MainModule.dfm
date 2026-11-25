@@ -8,40 +8,22 @@ object UniMainModule: TUniMainModule
   Height = 356
   Width = 495
   object FDConnection1: TFDConnection
-    Params.Strings = (
-      'Database=openlab'
-      'User_Name=lisUsr'
-      'Password=khsgs102938'
-      'Server=localhost'
-      'DriverID=MySQL')
     LoginPrompt = False
     Left = 72
     Top = 48
   end
   object FDGUIxWaitCursor1: TFDGUIxWaitCursor
-    Provider = 'Forms'
+    Provider = 'Console'
     ScreenCursor = gcrNone
     Left = 144
     Top = 72
   end
-  object FDPhysMySQLDriverLink1: TFDPhysMySQLDriverLink
-    VendorLib = 'D:\libmysql.dll'
+  object FDPhysPGDriverLink1: TFDPhysPGDriverLink
     Left = 56
     Top = 136
   end
-  object FDConn: TFDConnection
-    Params.Strings = (
-      'Database=127.0.0.1/LIS'
-      'User_Name=datos_prj'
-      'Password=prj_bmg'
-      'DriverID=Ora')
-    LoginPrompt = False
-    Left = 320
-    Top = 96
-  end
-  object FDPhysOracleDriverLink1: TFDPhysOracleDriverLink
-    VendorHome = 'Ora11204'
-    Left = 376
-    Top = 104
+  object NativeIcons: TUniNativeImageList
+    Left = 232
+    Top = 48
   end
 end

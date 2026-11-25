@@ -46,7 +46,7 @@ implementation
 {$R *.dfm}
 
 uses
-  MainModule, uniGUIApplication, UnitReportDisplay, ServerModule;
+  MainModule, uniGUIApplication, UnitReportDisplay, ServerModule, UnitJasper;
 
 function getReportName(): string;
 begin
@@ -76,66 +76,29 @@ end;
 procedure reportExecutionRequest(file_type: String; report_name: string;
   start_date: string; end_date: string);
 var
-  S: TStringList;
-  M: TStream;
-  HTTP: TIdHTTP;
-  FUrl, filename, token, Data, ResponseBody, fullpath: string;
-  RequestBody: TStream;
-  res: TStringStream;
-  cookie: TIdCookieManager;
-  uri: TIdURI;
-  JSON: TJSONObject;
+  ResUrlOrPath, ErrMsg: string;
 begin
-  HTTP := TIdHTTP.Create;
-  S := TStringList.Create;
-  S.Add('{"reportExecutionRequest": {"fileType": "' + file_type +
-    '","reportName": "' + report_name + '","startDate": "' + start_date +
-    '","endDate": "' + end_date + '"}}');
+  ErrMsg := '';
   try
-    token := 'amFzcGVyYWRtaW46UEBzc3cwcmQ=';
-    HTTP.Request.Accept := 'application/json';
-
-    HTTP.AllowCookies := True;
-    HTTP.HandleRedirects := True;
-
-    cookie := TIdCookieManager.Create(nil);
-
-    HTTP.CookieManager := cookie;
-
-    HTTP.Request.ContentType := 'text/xml';
-    HTTP.HTTPOptions := [hoWaitForUnexpectedData, hoTreat302Like303];
-    HTTP.Request.CustomHeaders.AddValue('Authorization', 'Basic ' + token);
-
-    ResponseBody := HTTP.Post('http://localhost:7000/reportExecutions/', S);
-
-    FUrl := UniServerModule.FilesFolderURL + 'jasper/';
-
-    try
-      JSON := TJSONObject.ParseJSONValue(ResponseBody) as TJSONObject;
-
-      filename := (JSON.Get('filename').JsonValue as TJSONString).Value;
-      fullpath := (JSON.Get('fullpath').JsonValue as TJSONString).Value;
-
-      if file_type = 'pdf' then
-      begin
-        frmReportDisplay.UniURLFrame1.URL := FUrl + filename;
-        frmReportDisplay.ShowModal();
-      end
-      else
-      begin
-        UniSession.SendFile(fullpath);
-      end;
-    except
-      on E: Exception do
-      begin
-        frmLapPenjualan.ShowMessage(ResponseBody);
-      end;
+    ResUrlOrPath := UnitJasper.reportExecutionRequest(file_type, report_name,
+      start_date, end_date, '', '', '');
+    if file_type = 'pdf' then
+    begin
+      frmReportDisplay.UniURLFrame1.URL := ResUrlOrPath;
+      frmReportDisplay.ShowModal();
+    end
+    else
+    begin
+      UniSession.SendFile(ResUrlOrPath);
     end;
-
-  finally
-    S.Free;
+  except
+    on E: Exception do
+    begin
+      ErrMsg := E.Message;
+    end;
   end;
-
+  if ErrMsg <> '' then
+    frmLapPenjualan.ShowMessageN(ErrMsg);
 end;
 
 function frmLapPenjualan: TfrmLapPenjualan;

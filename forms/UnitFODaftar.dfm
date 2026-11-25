@@ -1,4 +1,4 @@
-object frmFODaftar: TfrmFODaftar
+﻿object frmFODaftar: TfrmFODaftar
   Left = 0
   Top = 0
   ClientHeight = 648
@@ -1470,9 +1470,9 @@ object frmFODaftar: TfrmFODaftar
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object DSTest: TDataSource
@@ -1508,15 +1508,9 @@ object frmFODaftar: TfrmFODaftar
   object QNotaCopy: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      
-        'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.c' +
-        'etak_nota,t.ada_harga,'
-      
-        'oh.nomor,CONCAT(pr.nama,'#39' '#39',p.nama) nama,p.telepon,d.nama dokter' +
-        ',tp.nama tipe_pasien,'
-      
-        'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, a' +
-        'np.nama ansuransi, au.user_name'
+      'select od.header_id,t.level,t.nama as pemeriksaan,od.harga, od.cetak_nota,t.ada_harga,'
+      'oh.nomor,cast(CONCAT(pr.nama,'' '',p.nama) as varchar) nama,p.telepon,d.nama dokter,tp.nama tipe_pasien,'
+      'p.alamat, pb.jumlah,p.noreg id_pasien,oh.catatan,ap.nama asal, anp.nama ansuransi, au.user_name'
       ',oh.tanggal,'
       'od.diskon,'
       'oh.disc_amount,'
@@ -1524,13 +1518,13 @@ object frmFODaftar: TfrmFODaftar
       'oh.tagihan,'
       'od.harga - (od.harga * od.diskon/100) harga_total,'
       'oh.disc_pct,'
-      'case oh.flgLunas when '#39'Y'#39' then '#39'LUNAS'#39
-      'else '#39'BELUM LUNAS'#39
-      'end flgLunas,'
+      'cast(case oh.flgLunas when ''Y'' then ''LUNAS'''
+      'else ''BELUM LUNAS'''
+      'end as varchar) flgLunas,'
       'p.hp,'
       'oh.ket_tgl_selesai_date,'
       'prj.nama perujuk,'
-      'p.catatan catatan_pasien'
+      'cast(p.catatan as varchar) catatan_pasien'
       'from'
       'order_detail od,'
       'order_header oh,'
@@ -1557,15 +1551,16 @@ object frmFODaftar: TfrmFODaftar
       'and od.header_id = :header_id'
       'and pb.user_id = au.id'
       'and oh.perujuk_id = prj.id'
-      'order by t.kode')
+      'order by t.kode'
+    )
     Left = 616
     Top = 480
     ParamData = <
       item
         Name = 'HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '845620'
+        Value = 845620
       end>
     object QNotaCopyheader_id: TIntegerField
       AutoGenerateValue = arDefault
@@ -1575,7 +1570,7 @@ object frmFODaftar: TfrmFODaftar
     object QNotaCopylevel: TIntegerField
       AutoGenerateValue = arDefault
       FieldName = 'level'
-      Origin = '`level`'
+      Origin = 'level'
       ProviderFlags = []
       ReadOnly = True
     end
@@ -1794,13 +1789,13 @@ object frmFODaftar: TfrmFODaftar
       ReadOnly = True
       Size = 100
     end
-    object QNotaCopycatatan_pasien: TMemoField
+    object QNotaCopycatatan_pasien: TStringField
       AutoGenerateValue = arDefault
       FieldName = 'catatan_pasien'
       Origin = 'catatan'
       ProviderFlags = []
       ReadOnly = True
-      BlobType = ftMemo
+      Size = 8192
     end
   end
   object QPaket: TFDQuery
@@ -1817,9 +1812,9 @@ object frmFODaftar: TfrmFODaftar
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSPaket: TDataSource
@@ -1830,10 +1825,10 @@ object frmFODaftar: TfrmFODaftar
   object QPaketDetail: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'select distinct pd.test_id,t.kode,t.nama,ifnull(h.harga,0) harga'
+      'select distinct pd.test_id,t.kode,t.nama,COALESCE(h.harga,0) harga'
       'from'
       'panel_detail pd'
-      'left join test t on pd.test_id = t.id'
+      'left join test t on pd.test_id::text = t.id'
       'left join harga h on pd.test_id = h.test_id'
       'where'
       'pd.panel_header_id = :panel_header_id ')
@@ -1842,9 +1837,9 @@ object frmFODaftar: TfrmFODaftar
     ParamData = <
       item
         Name = 'PANEL_HEADER_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object QTmp: TFDQuery
@@ -1863,7 +1858,7 @@ object frmFODaftar: TfrmFODaftar
       'select ti.test_id,t.kode,ti.pertanyaan'
       'from'
       'test_interview ti'
-      'left join test t on ti.test_id = t.id'
+      'left join test t on ti.test_id::text = t.id'
       'order by t.kode')
     Left = 24
     Top = 482
@@ -1884,9 +1879,9 @@ object frmFODaftar: TfrmFODaftar
     ParamData = <
       item
         Name = 'ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '8'
+        Value = 8
       end>
   end
   object cmdTmp: TFDCommand
@@ -1949,9 +1944,9 @@ object frmFODaftar: TfrmFODaftar
       #9'CONCAT(p.telepon, '#39'/'#39', p.hp) tlp,'
       #9'p.alamat,'
       
-        #9'CONCAT(TIMESTAMPDIFF(year, p.tanggal_lahir, NOW()), '#39'th'#39', TIMES' +
-        'TAMPDIFF(month, p.tanggal_lahir, NOW()) % 12, '#39' bl '#39' , FLOOR(TIM' +
-        'ESTAMPDIFF(day, p.tanggal_lahir, NOW()) % 30.4375)) as umur,'
+        #9'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int, '#39'th'#39', TIMES' +
+        'TAMPDIFF('#39'month'#39', p.tanggal_lahir, NOW()) % 12, '#39' bl '#39' , FLOOR(TIM' +
+        'ESTAMPDIFF('#39'day'#39', p.tanggal_lahir, NOW()) % 30.4375)) as umur,'
       #9'p.catatan,'
       #9'p.email,'
       #9'p.tanggal_lahir  '
@@ -1963,7 +1958,7 @@ object frmFODaftar: TfrmFODaftar
       #9'p.prefix_id = pf.id'
       #9'and p.jenis_kelamin_id = k.id'
       
-        #9'and CONCAT(IFNULL(p.nama, '#39#39'), IFNULL(p.telepon, '#39#39'), IFNULL(p.' +
+        #9'and CONCAT(COALESCE(p.nama, '#39#39'), COALESCE(p.telepon, '#39#39'), COALESCE(p.' +
         'hp, '#39#39')) like :cari'
       'order by'
       #9'p.nama')
@@ -1989,9 +1984,9 @@ object frmFODaftar: TfrmFODaftar
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSTipePasien: TDataSource
@@ -2003,18 +1998,10 @@ object frmFODaftar: TfrmFODaftar
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       'select id,nama'
-      'from tipe_sample'
-      'where organisasi_id = :organisasi_id'
+      'from jenis_sample'
       'order by nama')
     Left = 352
     Top = 240
-    ParamData = <
-      item
-        Name = 'ORGANISASI_ID'
-        DataType = ftString
-        ParamType = ptInput
-        Value = '0'
-      end>
   end
   object dsTipeSample: TDataSource
     DataSet = QTipeSample

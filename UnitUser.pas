@@ -312,8 +312,8 @@ begin
     end;
     if CmdSave.Active then
       CmdSave.Active := False;
-    CmdSave.CommandText.Text := ' update aguser set password = password(' +
-      QuotedStr(edPassword.Text) + ') where id = ' + edUserId.Text;
+    CmdSave.CommandText.Text := ' update aguser set password = ''*'' || upper(encode(digest(digest(cast(' +
+      QuotedStr(edPassword.Text) + ' as text),''sha1''),''sha1''),''hex'')) where id = ' + edUserId.Text;
     CmdSave.Execute();
     btnCancelClick(self);
   end;
@@ -497,7 +497,8 @@ begin
       QuotedStr(edEmail.Text) + ',' + QAgama.FieldByName('id').AsString + ',' +
       QuotedStr(FormatDateTime('yyyy-mm-dd', dtTglGabung.DateTime)) + ',' +
       QDept.FieldByName('id').AsString + ',null,' + QuotedStr(edUserName.Text) +
-      ',password(' + QuotedStr(edPassword.Text) + '),' + QuotedStr(flg_validasi)
+      ', ''*'' || upper(encode(digest(digest(cast(' + QuotedStr(edPassword.Text) +
+      ' as text),''sha1''),''sha1''),''hex'')),' + QuotedStr(flg_validasi)
       + ',' + QuotedStr(flg_editHasilAlat) + ',' + QuotedStr(flg_pembatalan) +
       ',' + QuotedStr(flg_edit_tipe_bayar) + ',' + QuotedStr(flg_edit_dokter) +
       ',' + QuotedStr(flg_add_dokter) + ',' + QuotedStr(flg_edit_tipe_pasien) +
@@ -509,7 +510,7 @@ begin
     if QSave.Active then
       QSave.Active := False;
     QSave.Active := True;
-    QSave.SQL.Text := 'select last_insert_id() lid  from aguser ';
+    QSave.SQL.Text := 'select lastval() lid';
     QSave.Active := True;
 
     lid := QSave.FieldByName('lid').AsString;

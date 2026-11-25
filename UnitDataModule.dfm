@@ -1,4 +1,4 @@
-object DatModule: TDatModule
+﻿object DatModule: TDatModule
   OldCreateOrder = False
   Height = 468
   Width = 666
@@ -9,8 +9,7 @@ object DatModule: TDatModule
       'jenis_kelamin.nama jenis_kelamin,'
       'pasien.tanggal_lahir, '
       
-        'YEAR(CURRENT_TIMESTAMP) - YEAR(tanggal_lahir) - (RIGHT(CURRENT_T' +
-        'IMESTAMP, 5) < RIGHT(tanggal_lahir, 5)) as usia,'
+        'date_part('#39'year'#39', age(CURRENT_TIMESTAMP, tanggal_lahir)) as usia,'
       'pasien.alamat,pasien.hp '
       'from '
       'pasien'
@@ -60,7 +59,7 @@ object DatModule: TDatModule
       
         'select order_header.pasien_id,order_header.id,order_header.nomor' +
         ','
-      'DATE_FORMAT(order_header.tanggal, '#39'%Y-%m-%d %H:%m:%s'#39') tanggal,'
+      'to_char(order_header.tanggal, ''YYYY-MM-DD HH24:MI:SS'') tanggal,'
       'asal_pasien.nama asal_pasien,'
       'dokter.nama dokter'
       'from'
@@ -70,7 +69,7 @@ object DatModule: TDatModule
         'en.id '
       'left join dokter on order_header.dokter_id = dokter.id'
       
-        'order by DATE_FORMAT(order_header.tanggal, '#39'%Y-%m-%d %H:%m:%s'#39') ' +
+        'order by to_char(order_header.tanggal, ''YYYY-MM-DD HH24:MI:SS'') ' +
         ' desc')
     Left = 24
     Top = 73

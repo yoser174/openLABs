@@ -1,4 +1,4 @@
-object UniVHasilByMR: TUniVHasilByMR
+﻿object UniVHasilByMR: TUniVHasilByMR
   Left = 0
   Top = 0
   Width = 1053
@@ -259,7 +259,7 @@ object UniVHasilByMR: TUniVHasilByMR
     Hint = ''
     Align = alTop
     ParentColor = False
-    Color = clBtnFace
+    Color = 15787740
   end
   object UniContainerPanel2: TUniContainerPanel
     Left = 0
@@ -406,8 +406,7 @@ object UniVHasilByMR: TUniVHasilByMR
       'jenis_kelamin.nama jenis_kelamin,'
       'pasien.tanggal_lahir, '
       
-        'YEAR(CURRENT_TIMESTAMP) - YEAR(tanggal_lahir) - (RIGHT(CURRENT_T' +
-        'IMESTAMP, 5) < RIGHT(tanggal_lahir, 5)) as usia,'
+        'date_part('#39'year'#39', age(CURRENT_TIMESTAMP, tanggal_lahir)) as usia,'
       'pasien.alamat,pasien.hp '
       'from '
       'pasien'
@@ -458,7 +457,7 @@ object UniVHasilByMR: TUniVHasilByMR
       
         'select order_header.pasien_id,order_header.id,order_header.nomor' +
         ','
-      'DATE_FORMAT(order_header.tanggal, '#39'%Y-%m-%d %H:%m:%s'#39') tanggal,'
+      'to_char(order_header.tanggal, ''YYYY-MM-DD HH24:MI:SS'') tanggal,'
       'asal_pasien.nama asal_pasien,'
       'dokter.nama dokter'
       'from'
@@ -470,16 +469,16 @@ object UniVHasilByMR: TUniVHasilByMR
       'where'
       'order_header.pasien_id = :pasien_id'
       
-        'order by DATE_FORMAT(order_header.tanggal, '#39'%Y-%m-%d %H:%m:%s'#39') ' +
+        'order by to_char(order_header.tanggal, ''YYYY-MM-DD HH24:MI:SS'') ' +
         ' desc')
     Left = 24
     Top = 73
     ParamData = <
       item
         Name = 'PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object QOrderTests: TFDQuery

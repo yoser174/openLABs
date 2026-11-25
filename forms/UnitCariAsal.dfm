@@ -122,7 +122,7 @@ object frmCariAsal: TfrmCariAsal
   object QAsal: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'select * from asal_pasien order by nama limit 0,100')
+      'select * from asal_pasien order by nama limit 100')
     Left = 312
     Top = 64
   end

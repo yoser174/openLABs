@@ -63,9 +63,9 @@ object frmSelTest: TfrmSelTest
       end
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object dsTest: TDataSource

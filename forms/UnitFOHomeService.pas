@@ -105,7 +105,7 @@ begin
       ' select h.id,p.nama,h.tanggal,h.catatan,h.flg_ambil,p.alamat ,p.telepon,p.hp,u.nama as user_nama,h.pasien_id,h.flg_proses '
       + ' from home_service h left join pasien p on h.pasien_id = p.id ' +
       ' left join aguser u on h.ambil_user_id = u.id ' +
-      ' where left(h.tanggal,10) = ' + QuotedStr(frmFOHomeService.edTgl.Text) +
+      ' where to_char(h.tanggal,'#39'YYYY-MM-DD'#39') = ' + QuotedStr(frmFOHomeService.edTgl.Text) +
       ' order by h.tanggal ';
   end
   else
@@ -290,7 +290,7 @@ begin
       FormatDateTime('yyyy-MM-dd HH:mm:ss', dtpWaktuAmbil.DateTime);
     cmdInsert.ParamByName('catatan').AsString := mmIsiCatatan.Lines.Text;
     cmdInsert.ParamByName('isi_user_id').AsString :=
-      UniApplication.Cookies.GetCookie('UserId');
+      UniMainModule.UserId;
     cmdInsert.Execute();
   end
   else
@@ -302,7 +302,7 @@ begin
       FormatDateTime('yyyy-MM-dd HH:mm:ss', dtpWaktuAmbil.DateTime);
     cmdUpdate.ParamByName('catatan').AsString := mmIsiCatatan.Lines.Text;
     cmdUpdate.ParamByName('isi_user_id').AsString :=
-      UniApplication.Cookies.GetCookie('UserId');
+      UniMainModule.UserId;
     cmdUpdate.ParamByName('id').AsInteger := qPending.FieldByName('id')
       .AsInteger;
 
@@ -425,7 +425,7 @@ begin
             if cmdAmbil.Active then
               cmdAmbil.Active := False;
             cmdAmbil.ParamByName('user_id').AsString :=
-              UniApplication.Cookies.GetCookie('UserId');
+              UniMainModule.UserId;
             cmdAmbil.ParamByName('id').AsString :=
               qPending.FieldByName('id').AsString;
             cmdAmbil.Execute();

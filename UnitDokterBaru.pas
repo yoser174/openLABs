@@ -126,7 +126,7 @@ begin
     cmdInsert.ParamByName('handphone').AsString := edHp.Text;
     cmdInsert.ParamByName('fax').AsString := edFax.Text;
     cmdInsert.ParamByName('organisasi_id').AsString :=
-      UniApplication.Cookies.GetCookie('OrganisasiId');
+      UniMainModule.OrganisasiId;
     cmdInsert.Open();
 
     frmCariDokter.Close;

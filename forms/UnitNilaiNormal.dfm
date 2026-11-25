@@ -368,7 +368,7 @@ object frmNilaiNormal: TfrmNilaiNormal
       end>
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'select * from umur_satuan')
+      'select * from satuan_umur')
     Left = 24
     Top = 208
   end

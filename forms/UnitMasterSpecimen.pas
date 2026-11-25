@@ -117,8 +117,7 @@ begin
     cmdExec.Active := False;
   cmdExec.ParamByName('kode').Value := edKode.Text;
   cmdExec.ParamByName('nama').Value := edNama.Text;
-  cmdExec.ParamByName('organisasi_id').Value := UniApplication.Cookies.GetCookie
-    ('OrganisasiId');
+  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
 
   cmdExec.Execute();
 
@@ -167,7 +166,7 @@ begin
     QSpecimen.Active := False;
   QSpecimen.ParamByName('nama').Value := '%' + edCariNama.Text + '%';
   QSpecimen.ParamByName('organisasi_id').Value :=
-    UniApplication.Cookies.GetCookie('OrganisasiId');
+    UniMainModule.OrganisasiId;
   QSpecimen.Active := True;
 end;
 

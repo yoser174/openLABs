@@ -1,40 +1,57 @@
 object frmReportDisplay: TfrmReportDisplay
   Left = 0
   Top = 0
-  ClientHeight = 573
-  ClientWidth = 651
-  Caption = 'frmReportDisplay'
-  BorderStyle = bsNone
+  ClientHeight = 620
+  ClientWidth = 860
+  Caption = 'Pratinjau Laporan'
+  BorderStyle = bsSizeable
+  Color = 16511986
   OldCreateOrder = False
+  Position = poScreenCenter
   MonitoredKeys.Keys = <>
-  Font.Height = -16
+  Font.Height = -11
+  Font.Name = 'Tahoma'
+  OnAfterShow = UniFormAfterShow
   PixelsPerInch = 96
-  TextHeight = 19
+  TextHeight = 13
   object UniURLFrame1: TUniURLFrame
     Left = 0
     Top = 0
-    Width = 651
-    Height = 573
+    Width = 860
+    Height = 580
     Hint = ''
     Align = alClient
     TabOrder = 0
     ParentColor = False
-    Color = clBtnFace
-    ExplicitLeft = -39
-    ExplicitTop = -276
-    ExplicitWidth = 690
-    ExplicitHeight = 614
+    Color = clWhite
+  end
+  object pnlBottom: TUniPanel
+    Left = 0
+    Top = 580
+    Width = 860
+    Height = 40
+    Hint = ''
+    Align = alBottom
+    BorderStyle = ubsNone
+    Caption = ''
+    Color = 16577515
+    TabOrder = 1
     object UniButton1: TUniButton
-      Left = 0
-      Top = 536
-      Width = 651
-      Height = 37
+      Left = 758
+      Top = 7
+      Width = 90
+      Height = 27
       Hint = ''
-      Caption = 'Close'
-      Align = alBottom
+      Caption = 'Tutup'
+      IconCls = 'x-fas fa-times'
+      Anchors = [akTop, akRight]
+      Color = 13068827
       ParentFont = False
-      Font.Height = -16
-      TabOrder = 1
+      Font.Color = clWhite
+      Font.Height = -11
+      Font.Name = 'Tahoma'
+      Font.Style = [fsBold]
+      TabOrder = 0
       OnClick = UniButton1Click
     end
   end

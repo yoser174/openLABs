@@ -89,7 +89,7 @@ type
     btnCopyNota: TUniButton;
     UniButton1: TUniButton;
     QNotaCopyperujuk: TStringField;
-    QNotaCopycatatan_pasien: TMemoField;
+    QNotaCopycatatan_pasien: TStringField;
     Qzpl: TFDQuery;
     QTubes: TFDQuery;
     UniButton2: TUniButton;
@@ -128,7 +128,7 @@ implementation
 
 uses
   MainModule, uniGUIApplication, UnitFODaftar, UnitBayar, UnitKuitansi,
-  ServerModule, UnitReportDisplay, UnitQz;
+  ServerModule, UnitReportDisplay, UnitQz, UnitLabelService;
 
 procedure refreshData();
 begin
@@ -141,7 +141,7 @@ begin
     'order_header.ket_tgl_selesai,order_header.ket_tgl_selesai_date ' +
     'from order_header left join pasien on order_header.pasien_id = pasien.id '
     + 'left join dokter on order_header.dokter_id = dokter.id ' +
-    'where order_header.tanggal like ' + QuotedStr(frmFOStatus.edTgl.Text + '%')
+    'where to_char(order_header.tanggal,'#39'YYYY-MM-DD'#39') like ' + QuotedStr(frmFOStatus.edTgl.Text + '%')
     + ' and order_header.nomor like ' +
     QuotedStr('%' + frmFOStatus.edNomor.Text) + ' and pasien.nama like ' +
     QuotedStr('%' + frmFOStatus.edNama.Text + '%') +
@@ -170,7 +170,7 @@ begin
             cmdAmbilHasil.ParamByName('id').AsInteger :=
               qStatus.FieldByName('id').AsInteger;
             cmdAmbilHasil.ParamByName('user_ambil_hasil').AsString :=
-              UniApplication.Cookies.GetCookie('UserId');
+              UniMainModule.UserId;
             cmdAmbilHasil.Active := True;
             refreshData();
           end;
@@ -263,10 +263,10 @@ begin
   // ', p.nama) nama,k.nama kelamin,p.telepon,p.hp,p.noreg,p.wilayah,CONCAT(p.telepon,'
   // + QuotedStr('/') + ',p.hp) tlp ';
   // QPasien.SQL.Text := QPasien.SQL.Text +
-  // ' , oh.catatan,oh.diagnosa,p.alamat, CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'
+  // ' , oh.catatan,oh.diagnosa,p.alamat, CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'
   // + QuotedStr(' th ') +
-  // ',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,' + QuotedStr(' bl ')
-  // + ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur,p.catatan catatan_pasien, pr.nama perujuk  ';
+  // ',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,' + QuotedStr(' bl ')
+  // + ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )) as umur,p.catatan catatan_pasien, pr.nama perujuk  ';
   // QPasien.SQL.Text := QPasien.SQL.Text +
   // ' from order_header oh,perujuk pr,ruangan_pasien rp, ansuransi_pasien an, asal_pasien ap, urgency u,tipe_hasil th,tipe_pasien tp,dokter d,pasien p, prefix pf, jenis_kelamin k ';
   // QPasien.SQL.Text := QPasien.SQL.Text +
@@ -409,102 +409,14 @@ end;
 
 procedure TfrmFOStatus.edKuitansiClick(Sender: TObject);
 begin
-
-  if frmKuitansi.qKuintansiRows.Active then
-    frmKuitansi.qKuintansiRows.Active := False;
-  frmKuitansi.qKuintansiRows.ParamByName('header_id').Value :=
-    qStatus.FieldByName('id').AsString;
-  frmKuitansi.qKuintansiRows.Active := True;
-  frmKuitansi.edNama.Text := qStatus.FieldByName('nama').AsString;
-
-  frmKuitansi.ShowModal();
-
-  // showmessage(qStatus.FieldByName('id').AsString);
-
+  frmKuitansi.OpenForOrder(qStatus.FieldByName('id').AsString,
+    qStatus.FieldByName('nama').AsString);
 end;
 
 procedure TfrmFOStatus.edLblClick(Sender: TObject);
-var
-  js, zpl: string;
 begin
-
-  if qKuintansi.Active then
-    qKuintansi.Active := False;
-
-  qKuintansi.ParamByName('header_id').AsInteger := qStatus.FieldByName('id')
-    .AsInteger;
-  qKuintansi.Active := True;
-
-  // ambil string zpl
-  if Qzpl.Active then
-    Qzpl.Active := False;
-  Qzpl.SQL.Text := 'SELECT value_text FROM parameters WHERE name = ' +
-    QuotedStr('ZPL_LABEL_ORDER');
-  Qzpl.Active := True;
-  zpl := Qzpl.FieldByName('value_text').AsString;
-
-  // frxLabel.PrintOptions.ShowDialog := False;
-  // frxLabel.ShowProgress := False;
-  //
-  // frxLabel.EngineOptions.SilentMode := True;
-  // frxLabel.EngineOptions.DestroyForms := False;
-  //
-  // frxPDFExport1.Background := True;
-  // frxPDFExport1.ShowProgress := False;
-  // frxPDFExport1.ShowDialog := False;
-  // frxPDFExport1.filename := UniServerModule.NewCacheFileUrl(False, 'pdf', '',
-  // '', Result, True);
-  // frxPDFExport1.DefaultPath := '';
-  //
-  // frxLabel.PreviewOptions.AllowEdit := False;
-  // frxLabel.PrepareReport;
-  // frxLabel.Export(frxPDFExport1);
-
-  js := printLabel(qKuintansi.FieldByName('nomor').AsString,
-    qKuintansi.FieldByName('prefix').AsString + qKuintansi.FieldByName('nama')
-    .AsString, qKuintansi.FieldByName('usia').AsString,
-    qKuintansi.FieldByName('tanggal_lahir').AsString,
-    qKuintansi.FieldByName('alamat').AsString, qKuintansi.FieldByName('tanggal')
-    .AsString, qKuintansi.FieldByName('hp').AsString,
-    qKuintansi.FieldByName('dokter').AsString,
-    qKuintansi.FieldByName('jenis_kelamin').AsString, zpl);
-
-  // uniMemo1.Lines.Add(js);
-  //
-  uniSession.AddJS(js);
-  sleep(100);
-
-  // ambil string zpl
-  if Qzpl.Active then
-    Qzpl.Active := False;
-  Qzpl.SQL.Text := 'SELECT value_text FROM parameters WHERE name = ' +
-    QuotedStr('ZPL_LABEL_SAMPEL');
-  Qzpl.Active := True;
-  zpl := Qzpl.FieldByName('value_text').AsString;
-
-  if QTubes.Active then
-    QTubes.Active := False;
-  QTubes.ParamByName('header_id').Value := qStatus.FieldByName('id').AsInteger;
-  QTubes.Active := True;
-
-  QTubes.First;
-  while not QTubes.Eof do
-  begin
-
-    js := printTubeLabel(QTubes.FieldByName('nomor').AsString,
-      QTubes.FieldByName('suffix').AsString, QTubes.FieldByName('nama')
-      .AsString, QTubes.FieldByName('tanggal_lahir').AsString,
-      QTubes.FieldByName('asal_pasien').AsString, QTubes.FieldByName('tube')
-      .AsString, QTubes.FieldByName('noreg').AsString,
-      QTubes.FieldByName('nomor_mr').AsString, QTubes.FieldByName('tests')
-      .AsString, QTubes.FieldByName('jenis_kelamin').AsString, zpl);
-
-    uniSession.AddJS(js);
-    sleep(100);
-
-    QTubes.Next;
-
-  end;
+  PrintOrderAndTubeLabels(qStatus.FieldByName('id').AsInteger, qKuintansi,
+    QTubes);
 end;
 
 procedure TfrmFOStatus.edNamaKeyDown(Sender: TObject; var Key: Word;

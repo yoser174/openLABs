@@ -1,4 +1,4 @@
-object frmFOHomeService: TfrmFOHomeService
+﻿object frmFOHomeService: TfrmFOHomeService
   Left = 0
   Top = 0
   ClientHeight = 592
@@ -127,7 +127,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Height = -16
       Font.Name = 'Calibri'
       ReadOnly = True
-      Color = clCream
+      Color = 16512238
       TabOrder = 5
     end
     object mmAlamat: TUniMemo
@@ -140,7 +140,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Height = -16
       Font.Name = 'Calibri'
       ReadOnly = True
-      Color = clCream
+      Color = 16512238
       TabOrder = 6
     end
     object UniLabel1: TUniLabel
@@ -166,7 +166,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Name = 'Calibri'
       TabOrder = 8
       TabStop = False
-      Color = clCream
+      Color = 16512238
       ReadOnly = True
     end
     object edKelamin: TUniEdit
@@ -180,7 +180,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Name = 'Calibri'
       TabOrder = 9
       TabStop = False
-      Color = clCream
+      Color = 16512238
       ReadOnly = True
     end
     object edUmur: TUniEdit
@@ -194,7 +194,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Name = 'Calibri'
       TabOrder = 10
       TabStop = False
-      Color = clCream
+      Color = 16512238
       ReadOnly = True
     end
     object edAlamat: TUniEdit
@@ -208,7 +208,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Name = 'Calibri'
       TabOrder = 11
       TabStop = False
-      Color = clCream
+      Color = 16512238
       ReadOnly = True
     end
     object edTelepon: TUniEdit
@@ -222,7 +222,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Name = 'Calibri'
       TabOrder = 12
       TabStop = False
-      Color = clCream
+      Color = 16512238
       ReadOnly = True
     end
     object edNoReg: TUniEdit
@@ -236,7 +236,7 @@ object frmFOHomeService: TfrmFOHomeService
       Font.Name = 'Calibri'
       TabOrder = 13
       TabStop = False
-      Color = clCream
+      Color = 16512238
       ReadOnly = True
     end
     object mmIsiCatatan: TUniMemo
@@ -520,7 +520,7 @@ object frmFOHomeService: TfrmFOHomeService
     CommandText.Strings = (
       
         'INSERT INTO home_service (tanggal,pasien_id,catatan,isi_user_id)' +
-        ' VALUE (:tanggal,:pasien_id,:catatan,:isi_user_id)')
+        ' VALUES (:tanggal,:pasien_id,:catatan,:isi_user_id)')
     ParamData = <
       item
         Name = 'TANGGAL'
@@ -592,11 +592,11 @@ object frmFOHomeService: TfrmFOHomeService
         'CONCAT(pf.nama,'#39' '#39', p.nama) nama,k.nama kelamin,p.telepon,p.hp,p' +
         '.noreg'
       
-        ',p.alamat, CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),' +
-        #39' th '#39',TIMESTAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,'#39' bl ' +
+        ',p.alamat, CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,' +
+        #39' th '#39',EXTRACT(MONTH FROM age(now(), p.tanggal_lahir))::int % 12,'#39' bl ' +
         #39
       
-        ',FLOOR( TIMESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )' +
+        ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )' +
         ') as umur  '
       ' from '
       ' order_header oh,'
@@ -637,7 +637,7 @@ object frmFOHomeService: TfrmFOHomeService
         'h.tanggal,p.alamat, h.catatan,CONCAT(pf.nama,'#39' '#39',p.nama) nama,p.' +
         'telepon,p.hp,'
       'jk.nama jenis_kelamin,'
-      'TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now()) usia,'
+      'EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int usia,'
       'ui.nama isi_user,'
       'h.flg_proses'
       'from home_service h join pasien p on h.pasien_id = p.id '
@@ -648,7 +648,7 @@ object frmFOHomeService: TfrmFOHomeService
       'left join jenis_kelamin jk on p.jenis_kelamin_id = jk.id '
       'left join prefix pf on p.prefix_id = pf.id'
       'where '
-      'left(h.tanggal,10) = :tanggal'
+      'to_char(h.tanggal,'#39'YYYY-MM-DD'#39') = :tanggal'
       'order by h.tanggal')
     Left = 24
     Top = 216
@@ -2157,9 +2157,9 @@ object frmFOHomeService: TfrmFOHomeService
         'a) nama,p.wilayah,CONCAT(p.telepon,'#39'/'#39',p.hp) tlp,p.alamat,'
       'p.no_ktp,'
       
-        'CONCAT(TIMESTAMPDIFF( YEAR, p.tanggal_lahir, now() ),'#39' th '#39',TIME' +
-        'STAMPDIFF( MONTH, p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
-        'MESTAMPDIFF( DAY, p.tanggal_lahir, now() ) % 30.4375 )) as umur,'
+        'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int,'#39' th '#39',TIME' +
+        'STAMPDIFF('#39'MONTH'#39', p.tanggal_lahir, now() ) % 12,'#39' bl '#39',FLOOR( TI' +
+        'MESTAMPDIFF('#39'DAY'#39', p.tanggal_lahir, now() ) % 30.4375 )) as umur,'
       'jk.nama kelamin, p.catatan'
       
         'from pasien p, prefix pf,jenis_kelamin jk where p.prefix_id = pf' +

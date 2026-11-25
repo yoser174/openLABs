@@ -1,6 +1,11 @@
 __history/
 __recovery/
-db/
+__pycache__/
+db/*
+!db/migrations/
+!db/tests/
+!db/audit/
+!db/tools/
 docs/
 lib/
 Win32/

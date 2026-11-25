@@ -242,13 +242,13 @@ object UniKDayList: TUniKDayList
     Hint = ''
     Align = alTop
     ParentColor = False
-    Color = clBtnFace
+    Color = 15787740
   end
   object QHeader: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'SELECT oh.id,date(oh.tanggal) tanggal,oh.nomor,p.noreg,p.nama,p.' +
+        'SELECT oh.id,cast(oh.tanggal as date) tanggal,oh.nomor,p.noreg,p.nama,p.' +
         'tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien,'
       
         'ap.nama asal_pasien, anp.nama ansuransi_pasien,d.nama dokter,oh.' +
@@ -271,15 +271,15 @@ object UniKDayList: TUniKDayList
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end
       item
         Name = 'LOKASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object DSHeader: TDataSource

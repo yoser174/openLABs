@@ -460,10 +460,10 @@ object UniVKirimEmail: TUniVKirimEmail
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'select date(left(order_header.tanggal,10)) tanggal,order_header.' +
+        'select cast(order_header.tanggal as date) tanggal,order_header.' +
         'nomor,'
       'pasien.noreg,concat(prefix.nama,'#39' '#39',pasien.nama) nama_pasien,'
-      'order_pengiriman_hasil.`data` email,'
+      'order_pengiriman_hasil.data email,'
       'case when result_header.id is null then '#39'Dlm.Pengerjaan'#39
       'else result_header.ORDER_STATUS end as res_status,'
       'order_pengiriman_hasil.metode'
@@ -479,9 +479,9 @@ object UniVKirimEmail: TUniVKirimEmail
       
         '(order_pengiriman_hasil.metode = '#39'email'#39'  or order_pengiriman_ha' +
         'sil.metode = '#39'whatsapp'#39' )'
-      'and left(order_header.tanggal,10) = :tanggal'
+      'and to_char(order_header.tanggal,'#39'YYYY-MM-DD'#39') = :tanggal'
       
-        'and ( IFNULL(result_header.ORDER_STATUS,'#39'Dlm.Pengerjaan'#39')  = :or' +
+        'and ( COALESCE(result_header.ORDER_STATUS,'#39'Dlm.Pengerjaan'#39')  = :or' +
         'der_status or '#39'Semua'#39' = :order_status )'
       
         'and order_header.nomor not in ( select nomor from kirim_hasil  w' +
@@ -529,9 +529,9 @@ object UniVKirimEmail: TUniVKirimEmail
     ParamData = <
       item
         Name = 'ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object cmd: TFDCommand

@@ -115,7 +115,7 @@ begin
       QDokter.Active := False;
     QDokter.ParamByName('cari').Value := '%' + edText.Text + '%';
     QDokter.ParamByName('organisasi_id').Value :=
-      UniApplication.Cookies.GetCookie('OrganisasiId');
+      UniMainModule.OrganisasiId;
     QDokter.Active := True;
     grdPasien.SetFocus;
   end;

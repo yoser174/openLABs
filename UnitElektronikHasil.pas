@@ -137,216 +137,52 @@ end;
 
 procedure TfrmElektronikHasil.kirim_by_nomor(nomor: string);
 var
-  status, host, username, password, sender_name: string;
-  I, port, i_status, jum_antri: integer;
-  antri: array of integer;
+  Cfg: TSmtpConfig;
+  ErrMsg: string;
 begin
-  with frmElektronikHasil do
+  if not LoadSmtpConfig(Cfg, ErrMsg) then
   begin
-    // cek parameters
-    // host
-    if QParam.Active then
-      QParam.Active := False;
-    QParam.ParamByName('name').Value := 'MAIL_HOST';
-    QParam.Active := True;
-    if (QParam.RecordCount = 0) or
-      (QParam.FieldByName('value_char').AsString = '') then
-    begin
-      ShowMessage
-        ('MAIL_HOST tidak valid atau belum ada, cek konfigurasi parameter.');
-      exit;
+    ShowMessage(ErrMsg);
+    Exit;
+  end;
+
+  ShowMask('Loading');
+  UniSession.Synchronize();
+  try
+    if QKirim.Active then
+      QKirim.Active := False;
+    QKirim.ParamByName('nomor').Value := nomor;
+    QKirim.Active := True;
+
+    try
+      SendAndLogHasilEmail(Cfg, 0, nomor,
+        QKirim.FieldByName('mail_receipt').AsString,
+        QKirim.FieldByName('mail_subject').AsString,
+        QKirim.FieldByName('mail_body').AsString,
+        QKirim.FieldByName('mail_file_pdf').AsString,
+        UniMainModule.UserId);
+    except
+      Exit;
     end;
-    host := QParam.FieldByName('value_char').AsString;
 
-    // port
-    if QParam.Active then
-      QParam.Active := False;
-    QParam.ParamByName('name').Value := 'MAIL_HOST_PORT';
-    QParam.Active := True;
-    if (QParam.RecordCount = 0) or
-      (QParam.FieldByName('value_num').AsString = '') then
-    begin
-      ShowMessage
-        ('MAIL_HOST_PORT tidak valid atau belum ada, cek konfigurasi parameter.');
-      exit;
-    end;
-    port := QParam.FieldByName('value_num').AsInteger;
-
-    // username
-    if QParam.Active then
-      QParam.Active := False;
-    QParam.ParamByName('name').Value := 'MAIL_USERNAME';
-    QParam.Active := True;
-    if (QParam.RecordCount = 0) or
-      (QParam.FieldByName('value_char').AsString = '') then
-    begin
-      ShowMessage
-        ('MAIL_USERNAME tidak valid atau belum ada, cek konfigurasi parameter.');
-      exit;
-    end;
-    username := QParam.FieldByName('value_char').AsString;
-
-    // password
-    if QParam.Active then
-      QParam.Active := False;
-    QParam.ParamByName('name').Value := 'MAIL_PASSWORD';
-    QParam.Active := True;
-    if (QParam.RecordCount = 0) or
-      (QParam.FieldByName('value_char').AsString = '') then
-    begin
-      ShowMessage
-        ('MAIL_PASSWORD tidak valid atau belum ada, cek konfigurasi parameter.');
-      exit;
-    end;
-    password := QParam.FieldByName('value_char').AsString;
-
-    // name
-    if QParam.Active then
-      QParam.Active := False;
-    QParam.ParamByName('name').Value := 'MAIL_NAME';
-    QParam.Active := True;
-    if (QParam.RecordCount = 0) or
-      (QParam.FieldByName('value_char').AsString = '') then
-    begin
-      ShowMessage
-        ('MAIL_NAME tidak valid atau belum ada, cek konfigurasi parameter.');
-      exit;
-    end;
-    sender_name := QParam.FieldByName('value_char').AsString;
-
-    begin
-      ShowMask('Loading');
-      UniSession.Synchronize();
-
-      if QKirim.Active then
-        QKirim.Active := False;
-      QKirim.ParamByName('nomor').Value := nomor;
-      QKirim.Active := True;
-
-      try
-        status := kirim(host, port, username, password, sender_name,
-          QKirim.FieldByName('mail_receipt').AsString,
-          QKirim.FieldByName('mail_subject').AsString,
-          QKirim.FieldByName('mail_body').AsString,
-          QKirim.FieldByName('mail_file_pdf').AsString);
-      except
-        exit;
-      end;
-
-      if cmd.Active then
-        cmd.Active := False;
-      cmd.Params.Clear;
-      cmd.Params.Add.name := 'nomor';
-      cmd.ParamByName('nomor').Value := nomor;
-      cmd.Params.Add.name := 'last_update_by';
-      cmd.ParamByName('last_update_by').Value :=
-        UniApplication.Cookies.GetCookie('UserId');
-
-      // cek status
-      if status = 'Message sent successfully!' then
-        i_status := 1
-      else
-        i_status := 9;
-
-      cmd.Params.Add.name := 'status';
-      cmd.ParamByName('status').Value := i_status;
-
-      cmd.CommandText.Text :=
-        'update  kirim_hasil set status = :status ,last_update_by = :last_update_by, last_update = NOW() where nomor = :nomor ';
-      cmd.Execute();
-
-      cmd.Params.Add.name := 'deskripsi';
-      cmd.ParamByName('deskripsi').Value := status;
-
-      cmd.CommandText.Text :=
-        'insert into kirim_hasil_log(status,nomor,deskripsi,audit_user) ' +
-        ' VALUES(:status,:nomor,:deskripsi,:last_update_by) ';
-      cmd.Execute();
-
-      HideMask;
-
-      // refresh
-      aturView();
-    end;
+    aturView();
+  finally
+    HideMask;
   end;
 end;
 
 procedure TfrmElektronikHasil.btnKirimClick(Sender: TObject);
 var
-  status, host, username, password, sender_name: string;
-  I, port, i_status, jum_antri: integer;
-  antri: array of integer;
+  Cfg: TSmtpConfig;
+  ErrMsg: string;
+  I, jum_antri: Integer;
+  antri: array of Integer;
 begin
-  // cek parameters
-  // host
-  if QParam.Active then
-    QParam.Active := False;
-  QParam.ParamByName('name').Value := 'MAIL_HOST';
-  QParam.Active := True;
-  if (QParam.RecordCount = 0) or (QParam.FieldByName('value_char').AsString = '')
-  then
+  if not LoadSmtpConfig(Cfg, ErrMsg) then
   begin
-    ShowMessage
-      ('MAIL_HOST tidak valid atau belum ada, cek konfigurasi parameter.');
-    exit;
+    ShowMessage(ErrMsg);
+    Exit;
   end;
-  host := QParam.FieldByName('value_char').AsString;
-
-  // port
-  if QParam.Active then
-    QParam.Active := False;
-  QParam.ParamByName('name').Value := 'MAIL_HOST_PORT';
-  QParam.Active := True;
-  if (QParam.RecordCount = 0) or (QParam.FieldByName('value_num').AsString = '')
-  then
-  begin
-    ShowMessage
-      ('MAIL_HOST_PORT tidak valid atau belum ada, cek konfigurasi parameter.');
-    exit;
-  end;
-  port := QParam.FieldByName('value_num').AsInteger;
-
-  // username
-  if QParam.Active then
-    QParam.Active := False;
-  QParam.ParamByName('name').Value := 'MAIL_USERNAME';
-  QParam.Active := True;
-  if (QParam.RecordCount = 0) or (QParam.FieldByName('value_char').AsString = '')
-  then
-  begin
-    ShowMessage
-      ('MAIL_USERNAME tidak valid atau belum ada, cek konfigurasi parameter.');
-    exit;
-  end;
-  username := QParam.FieldByName('value_char').AsString;
-
-  // password
-  if QParam.Active then
-    QParam.Active := False;
-  QParam.ParamByName('name').Value := 'MAIL_PASSWORD';
-  QParam.Active := True;
-  if (QParam.RecordCount = 0) or (QParam.FieldByName('value_char').AsString = '')
-  then
-  begin
-    ShowMessage
-      ('MAIL_PASSWORD tidak valid atau belum ada, cek konfigurasi parameter.');
-    exit;
-  end;
-  password := QParam.FieldByName('value_char').AsString;
-
-  // name
-  if QParam.Active then
-    QParam.Active := False;
-  QParam.ParamByName('name').Value := 'MAIL_NAME';
-  QParam.Active := True;
-  if (QParam.RecordCount = 0) or (QParam.FieldByName('value_char').AsString = '')
-  then
-  begin
-    ShowMessage
-      ('MAIL_NAME tidak valid atau belum ada, cek konfigurasi parameter.');
-    exit;
-  end;
-  sender_name := QParam.FieldByName('value_char').AsString;
 
   // data antrian array
   jum_antri := grdPending.SelectedRows.Count;
@@ -362,57 +198,30 @@ begin
   begin
     ShowMask('Loading');
     UniSession.Synchronize();
-
-    if QKirim.Active then
-      QKirim.Active := False;
-    QKirim.ParamByName('id').Value := antri[I];
-    QKirim.Active := True;
-
     try
-      status := kirim(host, port, username, password, sender_name,
-        QKirim.FieldByName('mail_receipt').AsString,
-        QKirim.FieldByName('mail_subject').AsString,
-        QKirim.FieldByName('mail_body').AsString,
-        QKirim.FieldByName('mail_file_pdf').AsString);
-    except
-      exit;
+      if QKirim.Active then
+        QKirim.Active := False;
+      QKirim.ParamByName('id').Value := antri[I];
+      QKirim.Active := True;
+
+      try
+        SendAndLogHasilEmail(Cfg, 0,
+          QKirim.FieldByName('nomor').AsString,
+          QKirim.FieldByName('mail_receipt').AsString,
+          QKirim.FieldByName('mail_subject').AsString,
+          QKirim.FieldByName('mail_body').AsString,
+          QKirim.FieldByName('mail_file_pdf').AsString,
+          UniMainModule.UserId);
+      except
+        Exit;
+      end;
+    finally
+      HideMask;
     end;
-
-    if cmd.Active then
-      cmd.Active := False;
-    cmd.Params.Clear;
-    cmd.Params.Add.name := 'nomor';
-    cmd.ParamByName('nomor').Value := QKirim.FieldByName('nomor').AsString;
-    cmd.Params.Add.name := 'last_update_by';
-    cmd.ParamByName('last_update_by').Value := UniApplication.Cookies.GetCookie
-      ('UserId');
-
-    // cek status
-    if status = 'Message sent successfully!' then
-      i_status := 1
-    else
-      i_status := 9;
-
-    cmd.CommandText.Text := 'update  kirim_hasil set status = ' +
-      IntToStr(i_status) +
-      ',last_update_by = :last_update_by, last_update = NOW() where nomor = :nomor ';
-    cmd.Execute();
-
-    cmd.Params.Add.name := 'deskripsi';
-    cmd.ParamByName('deskripsi').Value := status;
-
-    cmd.CommandText.Text :=
-      'insert into kirim_hasil_log(status,nomor,deskripsi,audit_user) ' +
-      ' VALUES(' + IntToStr(i_status) + ',:nomor,:deskripsi,:last_update_by) ';
-    cmd.Execute();
-
-    HideMask;
-
   end;
 
   // refresh
   aturView();
-
 end;
 
 procedure TfrmElektronikHasil.btnResetGagalClick(Sender: TObject);
@@ -430,29 +239,20 @@ end;
 
 procedure TfrmElektronikHasil.btnViewGagalClick(Sender: TObject);
 begin
-  frmElektronikHasilView.id := QGagal.FieldByName('id').AsInteger;
-  frmElektronikHasilView.nomor := QGagal.FieldByName('nomor').AsString;
-  frmElektronikHasilView.btnKirim.Visible := False;
-  frmElektronikHasilView.ShowModal;
+  frmElektronikHasilView.OpenView(QGagal.FieldByName('id').AsInteger,
+    QGagal.FieldByName('nomor').AsString, False, False);
 end;
 
 procedure TfrmElektronikHasil.btnViewPendingClick(Sender: TObject);
 begin
-  frmElektronikHasilView.id := QPending.FieldByName('id').AsInteger;
-  frmElektronikHasilView.nomor := QPending.FieldByName('nomor').AsString;
-  frmElektronikHasilView.ShowModal;
+  frmElektronikHasilView.OpenView(QPending.FieldByName('id').AsInteger,
+    QPending.FieldByName('nomor').AsString, False, True);
 end;
 
 procedure TfrmElektronikHasil.btnViewSuksesClick(Sender: TObject);
 begin
-  frmElektronikHasilView.id := QSukses.FieldByName('id').AsInteger;
-  frmElektronikHasilView.nomor := QSukses.FieldByName('nomor').AsString;
-  frmElektronikHasilView.btnKirim.Visible := False;
-  frmElektronikHasilView.edSubject.Enabled := False;
-  frmElektronikHasilView.edReceipt.Enabled := False;
-  frmElektronikHasilView.mmMessage.Enabled := False;
-  frmElektronikHasilView.btnSimpan.Visible := False;
-  frmElektronikHasilView.ShowModal;
+  frmElektronikHasilView.OpenView(QSukses.FieldByName('id').AsInteger,
+    QSukses.FieldByName('nomor').AsString, True, False);
 end;
 
 procedure TfrmElektronikHasil.dtTglChange(Sender: TObject);
@@ -462,14 +262,14 @@ end;
 
 procedure TfrmElektronikHasil.grdPendingBodyDblClick(Sender: TObject);
 begin
-  frmElektronikHasilView.id := QPending.FieldByName('id').AsInteger;
-  frmElektronikHasilView.ShowModal;
+  frmElektronikHasilView.OpenView(QPending.FieldByName('id').AsInteger,
+    QPending.FieldByName('nomor').AsString, False, True);
 end;
 
 procedure TfrmElektronikHasil.UniDBGrid1BodyDblClick(Sender: TObject);
 begin
-  frmElektronikHasilView.id := QGagal.FieldByName('id').AsInteger;
-  frmElektronikHasilView.ShowModal;
+  frmElektronikHasilView.OpenView(QGagal.FieldByName('id').AsInteger,
+    QGagal.FieldByName('nomor').AsString, False, False);
 end;
 
 procedure TfrmElektronikHasil.UniFormAfterShow(Sender: TObject);

@@ -1,4 +1,4 @@
-object frmPasien: TfrmPasien
+﻿object frmPasien: TfrmPasien
   Left = 0
   Top = 0
   ClientHeight = 567
@@ -144,9 +144,9 @@ object frmPasien: TfrmPasien
       #9'CONCAT(p.telepon, '#39'/'#39', p.hp) tlp,'
       #9'p.alamat,'
       
-        #9'CONCAT(TIMESTAMPDIFF(year, p.tanggal_lahir, NOW()), '#39'th'#39', TIMES' +
-        'TAMPDIFF(month, p.tanggal_lahir, NOW()) % 12, '#39' bl '#39' , FLOOR(TIM' +
-        'ESTAMPDIFF(day, p.tanggal_lahir, NOW()) % 30.4375)) as umur,'
+        #9'CONCAT(EXTRACT(YEAR FROM age(now(), p.tanggal_lahir))::int, '#39'th'#39', TIMES' +
+        'TAMPDIFF('#39'month'#39', p.tanggal_lahir, NOW()) % 12, '#39' bl '#39' , FLOOR(TIM' +
+        'ESTAMPDIFF('#39'day'#39', p.tanggal_lahir, NOW()) % 30.4375)) as umur,'
       #9'p.catatan,'
       #9'p.email,'
       #9'p.tanggal_lahir  '
@@ -158,7 +158,7 @@ object frmPasien: TfrmPasien
       #9'p.prefix_id = pf.id'
       #9'and p.jenis_kelamin_id = k.id'
       
-        #9'and CONCAT(IFNULL(p.nama, '#39#39'), IFNULL(p.telepon, '#39#39'), IFNULL(p.' +
+        #9'and CONCAT(COALESCE(p.nama, '#39#39'), COALESCE(p.telepon, '#39#39'), COALESCE(p.' +
         'hp, '#39#39')) like :cari'
       'and p.organisasi_id = :organisasi_id'
       'order by'
@@ -174,9 +174,9 @@ object frmPasien: TfrmPasien
       end
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSPasien: TDataSource

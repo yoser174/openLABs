@@ -79,9 +79,9 @@ object frmElektronikHasilKirim: TfrmElektronikHasilKirim
     ParamData = <
       item
         Name = 'ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object cmd: TFDCommand

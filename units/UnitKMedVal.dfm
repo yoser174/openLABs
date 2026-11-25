@@ -404,7 +404,7 @@ object UniKMedVal: TUniKMedVal
     Hint = ''
     Align = alTop
     ParentColor = False
-    Color = clBtnFace
+    Color = 15787740
   end
   object pnlBawah: TUniContainerPanel
     Left = 0
@@ -482,38 +482,13 @@ object UniKMedVal: TUniKMedVal
             Width = 121
             Height = 25
             Hint = ''
-            Glyph.Data = {
-              36030000424D3603000000000000360000002800000010000000100000000100
-              1800000000000003000000000000000000000000000000000000FFFFFFFFFFFF
-              FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC5600DC96511FFFFFFFFFFFFFFFFFFFFFF
-              FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC45D0BDD
-              963BEDBD65C76312FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-              FFFFFFFFFFFFFFFFFFC45D0DDE922CF5D675F6BF29D27C16C96817FFFFFFFFFF
-              FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC25809E3931FFCDC6EF2
-              B62BE68A00EF9B00CE720CC96818FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-              FFFFFFC15707E59F2EFEE68CF2BD38EFA71BEDA418E68F02ED9E02D0730AC968
-              19FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC15605E5A540FFF3B1F7D474F5BD36F3
-              B534EFA921EC9C0EE48C00F0A90ED47608C9681AFFFFFFFFFFFFFFFFFFC15505
-              E5A63FFFFCCCFDE9A2F8C947F6C951F4BD3CF1B02CEEA41AE99505E18B00F0AD
-              15D57708C05500FFFFFFC15708E4A541FFFEC8FFFBC8FDDE67FBD463F7CD55F5
-              C547F3B635EFA824ED9F12E99300E69101F4BA23D47A0BC05500DA8A26F8BE33
-              F3B83BECA01AE7A33BFFF7C7FAD261F7C84EF5BF40F2B32FF3AB1CCA6709BE51
-              00BE5100BF5400C05500FFFFFFFFFFFFFFFFFFFFFFFFE8A037FFFDD9FBD769F8
-              CB55F6C749F4BD39F5B427C5610BFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-              FFFFFFFFFFFFEAA83DFFFCD8FBDC71F9D260F7C952F6C443F8BC33C5600AFFFF
-              FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBA83CFFFEDDFDE07AFB
-              D769F9CF5CF7CA4DFCC63EC56009FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-              FFFFFFFFFFFFECAA3DFFFFE0FEE380FCDC72F9D365F8CD56FDCD47C55F08FFFF
-              FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEDAB3EFFFFE3FEE789FD
-              E17AFBDA6FFAD063FFD555C45E07FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
-              FFFFFFFFFFFFEEB144FFFFFAFFF49DFFF08EFFEB83FFE676FFE767C45E06FFFF
-              FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEA42AF1BC5AEDAC38E9
-              A231E3982EDE9128DC8C25CA6713FFFFFFFFFFFFFFFFFFFFFFFF}
             Caption = 'Download Hasil'
             ParentColor = False
             Color = clWindow
             TabOrder = 4
             OnClick = btnPDFClick
+            Images = UniMainModule.NativeIcons
+            ImageIndex = 8
           end
         end
         object UniURLFrame1: TUniURLFrame
@@ -622,7 +597,7 @@ object UniKMedVal: TUniKMedVal
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'SELECT oh.id,date(oh.tanggal) tanggal,oh.nomor,p.noreg,p.nama,p.' +
+        'SELECT oh.id,cast(oh.tanggal as date) tanggal,oh.nomor,p.noreg,p.nama,p.' +
         'tanggal_lahir,jk.nama jenis_kelamin,tp.nama tipe_pasien,'
       
         'ap.nama asal_pasien, anp.nama ansuransi_pasien,d.nama dokter,oh.' +
@@ -640,21 +615,21 @@ object UniKMedVal: TUniKMedVal
       'where'
       'oh.organisasi_id = :organisasi_id'
       'and oh.lokasi_id = :lokasi_id'
-      'order by date(oh.tanggal)')
+      'order by cast(oh.tanggal as date)')
     Left = 528
     Top = 57
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end
       item
         Name = 'LOKASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSHeader: TDataSource
@@ -674,9 +649,9 @@ object UniKMedVal: TUniKMedVal
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSTipePasien: TDataSource
@@ -695,9 +670,9 @@ object UniKMedVal: TUniKMedVal
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSAsalPasien: TDataSource
@@ -716,9 +691,9 @@ object UniKMedVal: TUniKMedVal
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSPerujuk: TDataSource
@@ -737,9 +712,9 @@ object UniKMedVal: TUniKMedVal
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
   end
   object DSAnsuransi: TDataSource
@@ -850,15 +825,15 @@ object UniKMedVal: TUniKMedVal
       'report_hasil'
       'where'
       'organisasi_id = :organisasi_id'
-      'order by sort')
+      'order by nama')
     Left = 100
     Top = 404
     ParamData = <
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
   end
   object dsRep: TDataSource

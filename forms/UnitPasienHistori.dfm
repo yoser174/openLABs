@@ -64,6 +64,7 @@ object frmPasienHistori: TfrmPasienHistori
       Caption = 'Tutup'
       TabOrder = 1
       OnClick = UniButton1Click
+      IconCls = 'x-fas fa-times'
     end
     object btnEnvChart: TUniSpeedButton
       Left = 504
@@ -77,6 +78,8 @@ object frmPasienHistori: TfrmPasienHistori
       Color = clWindow
       TabOrder = 2
       OnClick = btnEnvChartClick
+      Images = UniMainModule.NativeIcons
+      ImageIndex = 19
     end
     object UniLabel1: TUniLabel
       Left = 16
@@ -113,13 +116,13 @@ object frmPasienHistori: TfrmPasienHistori
         '_seq,result_detail.test_nm,result_detail.result_value,result_det' +
         'ail.flag,result_detail.test_comment,'
       
-        'result_detail.unit,result_detail.ref_range,grup.nama,IFNULL(test' +
-        '_urut.show_order,result_detail.DISP_SEQ) show_order'
+        'result_detail.unit,result_detail.ref_range,grup.nama,COALESCE(test' +
+        '_urut.show_order::text,result_detail.DISP_SEQ) show_order'
       'from'
       'result_detail'
       'left join test_grup on result_detail.DISP_SEQ = test_grup.kode'
       'left join grup on test_grup.grup_id = grup.id'
-      'left join test_urut on test_grup.kode = test_urut.kode'
+      'left join test_urut on coalesce(nullif(regexp_replace(test_grup.kode, '#39'[^0-9].*$'#39', '#39#39'), '#39#39'), '#39'0'#39')::numeric = test_urut.kode'
       'where'
       'result_detail.id in ('
       'select nomor'
@@ -129,7 +132,7 @@ object frmPasienHistori: TfrmPasienHistori
       'pasien_id = :pasien_id'
       ')'
       
-        'order by result_detail.id,IFNULL(test_urut.show_order,result_det' +
+        'order by result_detail.id,COALESCE(test_urut.show_order::text,result_det' +
         'ail.DISP_SEQ)')
     Left = 560
     Top = 384
@@ -159,17 +162,17 @@ object frmPasienHistori: TfrmPasienHistori
       'WHERE'
       
         'value = '#39'ROLE_VIEW_CONFIDENTIAL_RESULT'#39' AND user_profile_id = :u' +
-        'ser_profile_id ) AND test.flg_confidential > 0 THEN '#39'*****'#39' ELSE' +
+        'ser_profile_id ) > 0 AND test.flg_confidential > 0 THEN '#39'*****'#39' ELSE' +
         ' result_detail.result_value END AS result_value,'
       'result_detail.flag,result_detail.test_comment,'
       
-        'result_detail.unit,result_detail.ref_range,grup.nama, IFNULL(tes' +
-        't_urut.show_order,result_detail.DISP_SEQ) show_order'
+        'result_detail.unit,result_detail.ref_range,grup.nama, COALESCE(tes' +
+        't_urut.show_order::text,result_detail.DISP_SEQ) show_order'
       'FROM'
       'result_detail'
       'LEFT JOIN test_grup ON result_detail.DISP_SEQ = test_grup.kode'
       'LEFT JOIN grup ON test_grup.grup_id = grup.id'
-      'LEFT JOIN test_urut ON test_grup.kode = test_urut.kode'
+      'LEFT JOIN test_urut ON coalesce(nullif(regexp_replace(test_grup.kode, '#39'[^0-9].*$'#39', '#39#39'), '#39#39'), '#39'0'#39')::numeric = test_urut.kode'
       'LEFT JOIN test ON result_detail.test_cd = test.id'
       'WHERE'
       'result_detail.id IN ('
@@ -180,22 +183,22 @@ object frmPasienHistori: TfrmPasienHistori
       'pasien_id = :pasien_id '
       ')'
       
-        'ORDER BY result_detail.id, IFNULL(test_urut.show_order,result_de' +
+        'ORDER BY result_detail.id, COALESCE(test_urut.show_order::text,result_de' +
         'tail.DISP_SEQ)')
     Left = 448
     Top = 424
     ParamData = <
       item
         Name = 'USER_PROFILE_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '2'
+        Value = 2
       end
       item
         Name = 'PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1911'
+        Value = 1911
       end>
   end
   object QConfidential: TFDQuery
@@ -225,9 +228,9 @@ object frmPasienHistori: TfrmPasienHistori
     ParamData = <
       item
         Name = 'USER_PROFILE_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '2'
+        Value = 2
       end>
   end
   object QData2: TFDQuery
@@ -253,9 +256,9 @@ object frmPasienHistori: TfrmPasienHistori
     ParamData = <
       item
         Name = 'USER_PROFILE_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end
       item
         Name = 'NOMOR'
@@ -281,9 +284,9 @@ object frmPasienHistori: TfrmPasienHistori
     ParamData = <
       item
         Name = 'PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1911'
+        Value = 1911
       end>
   end
 end

@@ -1,4 +1,4 @@
-object frmElektronikHasilView: TfrmElektronikHasilView
+﻿object frmElektronikHasilView: TfrmElektronikHasilView
   Left = 0
   Top = 0
   ClientHeight = 425
@@ -233,13 +233,13 @@ object frmElektronikHasilView: TfrmElektronikHasilView
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'select SUBSTRING_INDEX(h.mail_file_pdf, '#39'\\'#39', -1) mail_file_name' +
+        'select substring(h.mail_file_pdf from '#39'[^\\]*$'#39') mail_file_name' +
         ','
       
-        'h.id,h.tanggal,h.nomor,h.nama_pasien,ifnull(p.email,h.mail_recei' +
+        'h.id,h.tanggal,h.nomor,h.nama_pasien,COALESCE(p.email,h.mail_recei' +
         'pt) mail_receipt,h.mail_subject,h.mail_body,'
       'p.tanggal_lahir,'
-      'DATE_FORMAT(p.tanggal_lahir,'#39'%d%m%y'#39') password_pdf,'
+      'to_char(p.tanggal_lahir, ''DDMMYY'') password_pdf,'
       'h.status, h.mail_file_pdf,p.email'
       'from'
       'kirim_hasil h'
