@@ -73,10 +73,15 @@ class RecapWorker:
                         inst_test_pairs,
                         getattr(self._infinity, "test_catalog", {}),
                     )
+            if hasattr(self._openlab, "upsert_work_units"):
+                wu_pairs = [(r.work_unit, r.instrument_id) for r in rows if r.work_unit]
+                if wu_pairs:
+                    self._openlab.upsert_work_units(wu_pairs)
             inserted, updated, deleted = self._openlab.upsert_period(
                 periode,
                 rows,
                 allow_prune=allow_prune,
+                force_locked=self._settings.recap_force_locked,
             )
 
         elapsed_ms = (time.perf_counter() - started_at) * 1000.0

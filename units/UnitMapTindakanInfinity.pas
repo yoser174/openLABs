@@ -73,6 +73,10 @@ type
     edInfReagentName: TUniEdit;
     lblInfReagentPerTest: TUniLabel;
     edInfReagentPerTest: TUniEdit;
+    lblInfUnitCost: TUniLabel;
+    edInfUnitCost: TUniEdit;
+    cbInfCalculated: TUniCheckBox;
+    cbInfBillable: TUniCheckBox;
     btnInfNew: TUniButton;
     btnInfSave: TUniButton;
     btnInfDelete: TUniButton;
@@ -109,6 +113,7 @@ type
     procedure btnInfNewClick(Sender: TObject);
     procedure btnInfSaveClick(Sender: TObject);
     procedure btnInfDeleteClick(Sender: TObject);
+    procedure cbInfCalculatedClick(Sender: TObject);
     procedure pcMainChange(Sender: TObject);
   private
     FIsLoading: Boolean;
@@ -197,6 +202,9 @@ begin
   edInfReagentCode.Text := '';
   edInfReagentName.Text := '';
   edInfReagentPerTest.Text := '1';
+  edInfUnitCost.Text := '0';
+  cbInfCalculated.Checked := False;
+  cbInfBillable.Checked := True;
   cbInfActive.Checked := True;
   if edInfRTests.CanFocus then
     edInfRTests.SetFocus;
@@ -218,8 +226,8 @@ begin
   DraftCnt := 0;
   if QTindakan.Active and (not QTindakan.IsEmpty) then
   begin
-    ActiveCnt := QTindakan.FieldByName('active_map_cnt').AsInteger;
-    DraftCnt := QTindakan.FieldByName('draft_map_cnt').AsInteger;
+    ActiveCnt := StrToIntDef(Trim(QTindakan.FieldByName('active_map_cnt').AsString), 0);
+    DraftCnt := StrToIntDef(Trim(QTindakan.FieldByName('draft_map_cnt').AsString), 0);
   end;
 
   CodeLabel := FSelectedKode;
@@ -374,14 +382,15 @@ begin
       'im.test_name::varchar(255) AS test_name, ' +
       'COALESCE(im.reagent_code, '''')::varchar(50) AS reagent_code, ' +
       'COALESCE(im.reagent_name, '''')::varchar(255) AS reagent_name, ' +
-      'im.reagent_per_test, im.is_active, ' +
+      'im.reagent_per_test, COALESCE(im.unit_cost, 0.00)::numeric(14,2) AS unit_cost, ' +
+      'im.is_calculated, im.is_billable, im.is_active, ' +
       'COUNT(mp.id) FILTER (WHERE mp.status = ''ACTIVE'')::int AS mapped_cnt ' +
       'FROM lis.infinity_test_master im ' +
       'LEFT JOIN lis.test_infinity_map mp ON mp.r_tests = im.r_tests ' +
       'WHERE (:q = '''' OR im.r_tests ILIKE :pat OR im.test_name ILIKE :pat ' +
       '  OR im.reagent_name ILIKE :pat OR im.reagent_code ILIKE :pat) ' +
       'GROUP BY im.r_tests, im.test_name, im.reagent_code, im.reagent_name, ' +
-      '  im.reagent_per_test, im.is_active ' +
+      '  im.reagent_per_test, im.unit_cost, im.is_calculated, im.is_billable, im.is_active ' +
       'ORDER BY im.r_tests ASC ' +
       'LIMIT 1000';
     QInfMaster.ParamByName('q').AsString := Q;
@@ -420,8 +429,20 @@ begin
   edInfTestName.Text := QInfMaster.FieldByName('test_name').AsString;
   edInfReagentCode.Text := QInfMaster.FieldByName('reagent_code').AsString;
   edInfReagentName.Text := QInfMaster.FieldByName('reagent_name').AsString;
-  edInfReagentPerTest.Text := FloatToStr(QInfMaster.FieldByName('reagent_per_test').AsFloat);
+  edInfReagentPerTest.Text := FormatFloat('0.###', QInfMaster.FieldByName('reagent_per_test').AsFloat, TFormatSettings.Invariant);
+  edInfUnitCost.Text := FormatFloat('0.##', QInfMaster.FieldByName('unit_cost').AsFloat, TFormatSettings.Invariant);
+  cbInfCalculated.Checked := QInfMaster.FieldByName('is_calculated').AsBoolean;
+  cbInfBillable.Checked := QInfMaster.FieldByName('is_billable').AsBoolean;
   cbInfActive.Checked := QInfMaster.FieldByName('is_active').AsBoolean;
+end;
+
+procedure TUniMapTindakanInfinity.cbInfCalculatedClick(Sender: TObject);
+begin
+  if cbInfCalculated.Checked then
+  begin
+    cbInfBillable.Checked := False;
+    edInfReagentPerTest.Text := '0';
+  end;
 end;
 
 procedure TUniMapTindakanInfinity.pcMainChange(Sender: TObject);
@@ -442,7 +463,7 @@ begin
     QExec.Close;
     QExec.SQL.Text := 'SELECT lis.fn_sync_infinity_test_master() AS cnt';
     QExec.Open;
-    InfCnt := QExec.FieldByName('cnt').AsInteger;
+    InfCnt := StrToIntDef(Trim(QExec.FieldByName('cnt').AsString), 0);
     QExec.Close;
 
     LoadTindakan;
@@ -463,7 +484,7 @@ begin
     QExec.Close;
     QExec.SQL.Text := 'SELECT lis.fn_suggest_tindakan_infinity_map(75.0, 5) AS cnt';
     QExec.Open;
-    Cnt := QExec.FieldByName('cnt').AsInteger;
+    Cnt := StrToIntDef(Trim(QExec.FieldByName('cnt').AsString), 0);
     QExec.Close;
     LoadTindakan;
     ShowToast(Format('Auto-suggest selesai: %d draft baru ditambahkan.', [Cnt]));
@@ -698,15 +719,23 @@ end;
 procedure TUniMapTindakanInfinity.btnInfSaveClick(Sender: TObject);
 var
   RTest, TName, ReagCode, ReagName, Actor: string;
-  PerTest: Double;
+  PerTest, UnitCost: Double;
+  IsCalc, IsBill: Boolean;
 begin
   RTest := Trim(edInfRTests.Text);
   TName := Trim(edInfTestName.Text);
   ReagCode := Trim(edInfReagentCode.Text);
   ReagName := Trim(edInfReagentName.Text);
-  PerTest := StrToFloatDef(StringReplace(Trim(edInfReagentPerTest.Text), ',', '.', [rfReplaceAll]), 1.0);
-  if PerTest <= 0 then
-    PerTest := 1.0;
+  PerTest := StrToFloatDef(StringReplace(Trim(edInfReagentPerTest.Text), ',', '.', [rfReplaceAll]), 1.0, TFormatSettings.Invariant);
+  if PerTest < 0 then
+    PerTest := 0.0;
+  UnitCost := StrToFloatDef(StringReplace(Trim(edInfUnitCost.Text), ',', '.', [rfReplaceAll]), 0.0, TFormatSettings.Invariant);
+  if UnitCost < 0 then
+    UnitCost := 0.0;
+  IsCalc := cbInfCalculated.Checked;
+  IsBill := cbInfBillable.Checked and (not IsCalc);
+  if IsCalc then
+    PerTest := 0.0;
 
   if (RTest = '') or (TName = '') then
   begin
@@ -719,15 +748,18 @@ begin
   QExec.SQL.Text :=
     'INSERT INTO lis.infinity_test_master ' +
     '  (r_tests, test_name, reagent_code, reagent_name, reagent_per_test, ' +
-    '   source, is_active, created_by, updated_by, updated_at) ' +
+    '   unit_cost, is_calculated, is_billable, source, is_active, created_by, updated_by, updated_at) ' +
     'VALUES ' +
     '  (:r_tests, :test_name, NULLIF(:reag_code, ''''), NULLIF(:reag_name, ''''), ' +
-    '   :per_test, ''MANUAL'', :is_active, :actor, :actor, CURRENT_TIMESTAMP) ' +
+    '   :per_test, :unit_cost, :is_calc, :is_bill, ''MANUAL'', :is_active, :actor, :actor, CURRENT_TIMESTAMP) ' +
     'ON CONFLICT (r_tests) DO UPDATE SET ' +
     '  test_name = EXCLUDED.test_name, ' +
     '  reagent_code = EXCLUDED.reagent_code, ' +
     '  reagent_name = EXCLUDED.reagent_name, ' +
     '  reagent_per_test = EXCLUDED.reagent_per_test, ' +
+    '  unit_cost = EXCLUDED.unit_cost, ' +
+    '  is_calculated = EXCLUDED.is_calculated, ' +
+    '  is_billable = EXCLUDED.is_billable, ' +
     '  source = ''MANUAL'', ' +
     '  is_active = EXCLUDED.is_active, ' +
     '  updated_by = EXCLUDED.updated_by, ' +
@@ -737,6 +769,9 @@ begin
   QExec.ParamByName('reag_code').AsString := ReagCode;
   QExec.ParamByName('reag_name').AsString := ReagName;
   QExec.ParamByName('per_test').AsFloat := PerTest;
+  QExec.ParamByName('unit_cost').AsFloat := UnitCost;
+  QExec.ParamByName('is_calc').AsBoolean := IsCalc;
+  QExec.ParamByName('is_bill').AsBoolean := IsBill;
   QExec.ParamByName('is_active').AsBoolean := cbInfActive.Checked;
   QExec.ParamByName('actor').AsString := Actor;
   QExec.ExecSQL;

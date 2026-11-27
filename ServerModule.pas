@@ -48,7 +48,7 @@ begin
     '<head>'#13#10 +
     '  <meta charset="utf-8">'#13#10 +
     '  <title>' + ATitle + '</title>'#13#10 +
-    '  <link rel="shortcut icon" type="image/png" href="files/img/favicon.png?' + OL_FAVICON_VERSION + '">'#13#10 +
+    '  <link rel="icon" type="image/svg+xml" href="' + BuildOpenLabsFaviconDataUrl + '">'#13#10 +
     '  <style>'#13#10 +
     '    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: ' + OL_PAGE_BG_HEX + '; ' +
     'font-family: Tahoma, "Segoe UI", Arial, sans-serif; display: flex; align-items: center; justify-content: center; }'#13#10 +
@@ -104,8 +104,7 @@ begin
     'Silakan muat ulang aplikasi untuk melanjutkan.', OL_ACCENT_HEX);
 
   CustomMeta.Add(
-    '<link rel="shortcut icon" type="image/png" href="files/img/favicon.png?' + OL_FAVICON_VERSION + '">' +
-    '<link rel="icon" type="image/png" href="files/img/favicon.png?' + OL_FAVICON_VERSION + '">' +
+    '<link rel="icon" type="image/svg+xml" href="' + BuildOpenLabsFaviconDataUrl + '">' +
     '<script>' +
     '(function(){' +
     '  function escHtml(s) {' +
@@ -545,6 +544,72 @@ begin
     '.sf-btn-primary.x-btn-over, .x-message-box .x-btn-default-small.x-btn-over {' +
     '  background-color: ' + OL_PRIMARY_HOVER_HEX + ' !important;' +
     '  border-color: ' + OL_PRIMARY_BORDER_HOV + ' !important;' +
+    '}' +
+    '.ol-btn-primary {' +
+    '  background-image: none !important;' +
+    '  background-color: ' + OL_PRIMARY_HEX + ' !important;' +
+    '  border: 1px solid ' + OL_PRIMARY_BORDER_HEX + ' !important;' +
+    '  border-radius: 4px !important;' +
+    '  box-shadow: 0 1px 2px rgba(26, 36, 51, 0.12) !important;' +
+    '  transition: background-color 120ms ease, transform 80ms ease !important;' +
+    '}' +
+    '.ol-btn-primary .x-btn-inner, .ol-btn-primary .x-btn-icon-el {' +
+    '  color: #FFFFFF !important;' +
+    '  font-weight: bold !important;' +
+    '}' +
+    '.ol-btn-primary.x-btn-over, .ol-btn-primary.x-btn-focus {' +
+    '  background-color: ' + OL_PRIMARY_HOVER_HEX + ' !important;' +
+    '  border-color: ' + OL_PRIMARY_BORDER_HOV + ' !important;' +
+    '}' +
+    '.ol-btn-primary.x-btn-pressed {' +
+    '  transform: translateY(1px) !important;' +
+    '  background-color: ' + OL_PRIMARY_BORDER_HOV + ' !important;' +
+    '}' +
+    '.ol-btn-secondary {' +
+    '  background-image: none !important;' +
+    '  background-color: #FFFFFF !important;' +
+    '  border: 1px solid ' + OL_BTN_BORDER_HEX + ' !important;' +
+    '  border-radius: 4px !important;' +
+    '  box-shadow: 0 1px 2px rgba(26, 36, 51, 0.05) !important;' +
+    '  transition: background-color 120ms ease, border-color 120ms ease, transform 80ms ease !important;' +
+    '}' +
+    '.ol-btn-secondary .x-btn-inner {' +
+    '  color: ' + OL_DARK_INK_HEX + ' !important;' +
+    '  font-weight: bold !important;' +
+    '}' +
+    '.ol-btn-secondary .x-btn-icon-el {' +
+    '  color: ' + OL_PRIMARY_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-focus {' +
+    '  background-color: #FFFFFF !important;' +
+    '  border-color: ' + OL_PRIMARY_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-focus .x-btn-inner {' +
+    '  color: ' + OL_DARK_INK_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-focus .x-btn-icon-el {' +
+    '  color: ' + OL_PRIMARY_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-over {' +
+    '  background-color: #E3EFEF !important;' +
+    '  border-color: ' + OL_PRIMARY_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-over .x-btn-inner {' +
+    '  color: ' + OL_DARK_INK_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-over .x-btn-icon-el {' +
+    '  color: ' + OL_PRIMARY_HOVER_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-pressed {' +
+    '  transform: translateY(1px) !important;' +
+    '  background-color: ' + OL_PRIMARY_HEX + ' !important;' +
+    '  border-color: ' + OL_PRIMARY_BORDER_HEX + ' !important;' +
+    '}' +
+    '.ol-btn-secondary.x-btn-pressed .x-btn-inner, .ol-btn-secondary.x-btn-pressed .x-btn-icon-el {' +
+    '  color: #FFFFFF !important;' +
+    '}' +
+    '.ol-btn-primary.x-btn-disabled, .ol-btn-secondary.x-btn-disabled {' +
+    '  opacity: 0.55 !important;' +
     '}' +
     '/* Form Inputs, Focus Ring & Read-Only Surfaces */' +
     '.x-form-trigger-wrap-default {' +

@@ -11,7 +11,7 @@ uses
   FireDAC.Phys.Intf, FireDAC.DApt.Intf, FireDAC.Stan.Async, FireDAC.DApt,
   uniDBLookupComboBox, Data.DB, FireDAC.Comp.DataSet, FireDAC.Comp.Client,
   uniSpinEdit, DateUtils, uniDateTimePicker, System.TimeSpan, Vcl.Imaging.jpeg,
-  uniImage, uniPanel, Vcl.Imaging.pngimage, uniRadioButton, uniRadioGroup;
+  uniImage, uniPanel, uniRadioButton, uniRadioGroup;
 
 type
   TfrmPasienBaru = class(TUniForm)
@@ -65,7 +65,7 @@ type
     dsWilayah: TDataSource;
     QFoto: TFDQuery;
     lblInvalidUmur: TUniLabel;
-    imlInvalidUmur: TUniImage;
+    imlInvalidUmur: TUniLabel;
     UniRadioGroup1: TUniRadioGroup;
     rbAuto: TUniRadioButton;
     edRegNo: TUniEdit;
@@ -122,7 +122,7 @@ implementation
 
 uses
   MainModule, uniGUIApplication, UnitCariPasien, UnitFODaftar,
-  UnitFOHomeService, UnitFotoPasien, UnitPasien, UnitUtils;
+  UnitFOHomeService, UnitFotoPasien, UnitPasien, UnitUtils, UnitOpenLabsBrand;
 
 procedure hitung_umur();
 var
@@ -796,6 +796,7 @@ begin
   QWilayah.Open();
   foto_fn := '';
   lblInvalidUmur.Visible := False;
+  imlInvalidUmur.Caption := BuildOpenLabsWarningIconSvg(18);
   imlInvalidUmur.Visible := False;
 end;
 

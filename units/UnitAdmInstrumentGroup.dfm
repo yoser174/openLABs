@@ -33,6 +33,16 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       Font.Style = [fsBold]
       TabOrder = 0
     end
+    object btnSyncWorkUnit: TUniButton
+      Left = 816
+      Top = 9
+      Width = 124
+      Height = 28
+      Hint = ''
+      Caption = 'Sync WorkUnit'
+      TabOrder = 1
+      OnClick = btnSyncWorkUnitClick
+    end
     object btnNew: TUniButton
       Left = 948
       Top = 9
@@ -40,7 +50,7 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       Height = 28
       Hint = ''
       Caption = '+ Group Baru'
-      TabOrder = 1
+      TabOrder = 2
       OnClick = btnNewClick
     end
     object btnRefresh: TUniButton
@@ -50,14 +60,14 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       Height = 28
       Hint = ''
       Caption = 'Refresh'
-      TabOrder = 2
+      TabOrder = 3
       OnClick = btnRefreshClick
     end
   end
   object pnlLeft: TUniContainerPanel
     Left = 0
     Top = 46
-    Width = 680
+    Width = 620
     Height = 634
     Hint = ''
     ParentColor = False
@@ -66,7 +76,7 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
     object pnlSearch: TUniContainerPanel
       Left = 0
       Top = 0
-      Width = 680
+      Width = 620
       Height = 44
       Hint = ''
       ParentColor = False
@@ -104,9 +114,9 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
     end
     object pnlEditor: TUniContainerPanel
       Left = 0
-      Top = 508
-      Width = 680
-      Height = 126
+      Top = 482
+      Width = 620
+      Height = 152
       Hint = ''
       ParentColor = False
       Color = 15922682
@@ -124,14 +134,14 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       object edGroupCode: TUniEdit
         Left = 92
         Top = 10
-        Width = 145
+        Width = 135
         Height = 24
         Hint = ''
         Text = ''
         TabOrder = 1
       end
       object lblGroupName: TUniLabel
-        Left = 248
+        Left = 236
         Top = 14
         Width = 76
         Height = 15
@@ -140,16 +150,16 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
         TabOrder = 2
       end
       object edGroupName: TUniEdit
-        Left = 330
+        Left = 318
         Top = 10
-        Width = 235
+        Width = 195
         Height = 24
         Hint = ''
         Text = ''
         TabOrder = 3
       end
       object lblSortOrder: TUniLabel
-        Left = 574
+        Left = 522
         Top = 14
         Width = 42
         Height = 15
@@ -158,9 +168,9 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
         TabOrder = 4
       end
       object edSortOrder: TUniEdit
-        Left = 620
+        Left = 568
         Top = 10
-        Width = 48
+        Width = 42
         Height = 24
         Hint = ''
         Text = '10'
@@ -178,14 +188,14 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       object edVendorName: TUniEdit
         Left = 92
         Top = 44
-        Width = 235
+        Width = 215
         Height = 24
         Hint = ''
         Text = ''
         TabOrder = 7
       end
       object lblNotes: TUniLabel
-        Left = 338
+        Left = 316
         Top = 48
         Width = 50
         Height = 15
@@ -194,50 +204,86 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
         TabOrder = 8
       end
       object edNotes: TUniEdit
-        Left = 394
+        Left = 370
         Top = 44
-        Width = 195
+        Width = 168
         Height = 24
         Hint = ''
         Text = ''
         TabOrder = 9
       end
       object cbActive: TUniCheckBox
-        Left = 602
+        Left = 548
         Top = 47
-        Width = 68
+        Width = 62
         Height = 17
         Hint = ''
         Checked = True
         Caption = 'Aktif'
         TabOrder = 10
       end
+      object lblRerunThreshold: TUniLabel
+        Left = 12
+        Top = 82
+        Width = 96
+        Height = 15
+        Hint = ''
+        Caption = 'Batas Rerun (%):'
+        TabOrder = 11
+      end
+      object edRerunThreshold: TUniEdit
+        Left = 112
+        Top = 78
+        Width = 66
+        Height = 24
+        Hint = 'Batas toleransi rerun bebas tagihan sesuai PKS (default 5.00%)'
+        Text = '5.00'
+        TabOrder = 12
+      end
+      object lblQcWarnPct: TUniLabel
+        Left = 192
+        Top = 82
+        Width = 92
+        Height = 15
+        Hint = ''
+        Caption = 'Batas QC/Cal (%):'
+        TabOrder = 13
+      end
+      object edQcWarnPct: TUniEdit
+        Left = 290
+        Top = 78
+        Width = 66
+        Height = 24
+        Hint = 'Ambang peringatan rasio pemakaian QC & Kalibrasi terhadap reportable'
+        Text = '15.00'
+        TabOrder = 14
+      end
       object btnSave: TUniButton
         Left = 92
-        Top = 84
+        Top = 114
         Width = 120
         Height = 28
         Hint = ''
         Caption = 'Simpan Group'
-        TabOrder = 11
+        TabOrder = 15
         OnClick = btnSaveClick
       end
       object btnDelete: TUniButton
         Left = 220
-        Top = 84
+        Top = 114
         Width = 110
         Height = 28
         Hint = ''
         Caption = 'Hapus Group'
-        TabOrder = 12
+        TabOrder = 16
         OnClick = btnDeleteClick
       end
     end
     object grdGroup: TUniDBGrid
       Left = 0
       Top = 44
-      Width = 680
-      Height = 464
+      Width = 620
+      Height = 438
       Hint = ''
       DataSource = dsGroup
       Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
@@ -252,37 +298,52 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
         item
           FieldName = 'group_code'
           Title.Caption = 'Kode Group'
-          Width = 115
+          Width = 105
         end
         item
           FieldName = 'group_name'
           Title.Caption = 'Nama Group'
-          Width = 175
+          Width = 150
         end
         item
           FieldName = 'vendor_name'
           Title.Caption = 'Vendor / Penyedia'
-          Width = 170
+          Width = 145
+        end
+        item
+          FieldName = 'wu_cnt'
+          Title.Caption = 'Unit'
+          Width = 48
         end
         item
           FieldName = 'inst_cnt'
-          Title.Caption = 'Jml Alat'
-          Width = 68
+          Title.Caption = 'Alat'
+          Width = 48
+        end
+        item
+          FieldName = 'rerun_threshold_pct'
+          Title.Caption = 'Batas %'
+          Width = 58
+        end
+        item
+          FieldName = 'qc_overhead_warn_pct'
+          Title.Caption = 'QC %'
+          Width = 54
         end
         item
           FieldName = 'sort_order'
           Title.Caption = 'Urutan'
-          Width = 60
+          Width = 54
         end
         item
           FieldName = 'is_active'
           Title.Caption = 'Aktif'
-          Width = 55
+          Width = 48
         end>
     end
   end
   object splMain: TUniSplitter
-    Left = 680
+    Left = 620
     Top = 46
     Width = 6
     Height = 634
@@ -293,9 +354,9 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
     Color = 15787740
   end
   object pnlRight: TUniContainerPanel
-    Left = 686
+    Left = 626
     Top = 46
-    Width = 474
+    Width = 534
     Height = 634
     Hint = ''
     ParentColor = False
@@ -304,7 +365,7 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
     object pnlRightHdr: TUniContainerPanel
       Left = 0
       Top = 0
-      Width = 474
+      Width = 534
       Height = 44
       Hint = ''
       ParentColor = False
@@ -314,10 +375,10 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       object lblGroupInstHdr: TUniLabel
         Left = 12
         Top = 14
-        Width = 380
+        Width = 420
         Height = 16
         Hint = ''
-        Caption = 'Daftar Instrumen dalam Group Ini:'
+        Caption = 'Pilih Group di panel kiri'
         ParentFont = False
         Font.Color = 3351578
         Font.Height = -13
@@ -326,42 +387,282 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
         TabOrder = 0
       end
     end
-    object grdGroupInst: TUniDBGrid
+    object pcRight: TUniPageControl
       Left = 0
       Top = 44
-      Width = 474
+      Width = 534
       Height = 590
       Hint = ''
-      DataSource = dsGroupInst
-      Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
-      ReadOnly = True
-      WebOptions.Paged = False
-      WebOptions.FetchAll = True
-      LoadMask.Message = 'Loading data...'
-      EnableColumnHide = False
+      ActivePage = tsWorkUnit
       Align = alClient
       TabOrder = 1
-      Columns = <
-        item
-          FieldName = 'instrument_id'
-          Title.Caption = 'Instrument ID'
-          Width = 105
+      object tsWorkUnit: TUniTabSheet
+        Hint = ''
+        Caption = 'WorkUnit dalam Group'
+        object pnlWuAdd: TUniContainerPanel
+          Left = 0
+          Top = 0
+          Width = 526
+          Height = 62
+          Hint = ''
+          ParentColor = False
+          Align = alTop
+          TabOrder = 0
+          object lblWuInput: TUniLabel
+            Left = 10
+            Top = 12
+            Width = 58
+            Height = 15
+            Hint = ''
+            Caption = 'WorkUnit:'
+            TabOrder = 0
+          end
+          object edWorkUnit: TUniEdit
+            Left = 76
+            Top = 8
+            Width = 336
+            Height = 24
+            Hint = ''
+            Text = ''
+            TabOrder = 1
+            OnKeyPress = edWorkUnitKeyPress
+          end
+          object btnAddWu: TUniButton
+            Left = 420
+            Top = 7
+            Width = 96
+            Height = 26
+            Hint = ''
+            Caption = '+ Tambah'
+            TabOrder = 2
+            OnClick = btnAddWuClick
+          end
+          object lblWuHint: TUniLabel
+            Left = 10
+            Top = 38
+            Width = 506
+            Height = 14
+            Hint = ''
+            Caption = 'Kelompokkan WorkUnit spesifik ke Group ini (ketik manual atau pilih dari daftar di bawah).'
+            ParentFont = False
+            Font.Color = 8092237
+            Font.Height = -11
+            Font.Name = 'Roboto'
+            TabOrder = 3
+          end
         end
-        item
-          FieldName = 'instrument_name'
-          Title.Caption = 'Nama Instrumen'
-          Width = 225
+        object pnlWuAssigned: TUniContainerPanel
+          Left = 0
+          Top = 62
+          Width = 526
+          Height = 269
+          Hint = ''
+          ParentColor = False
+          Align = alClient
+          TabOrder = 1
+          object pnlWuActions: TUniContainerPanel
+            Left = 0
+            Top = 229
+            Width = 526
+            Height = 40
+            Hint = ''
+            ParentColor = False
+            Align = alBottom
+            TabOrder = 0
+            object btnRemoveWu: TUniButton
+              Left = 10
+              Top = 6
+              Width = 165
+              Height = 28
+              Hint = ''
+              Caption = 'Keluarkan dari Group'
+              TabOrder = 0
+              OnClick = btnRemoveWuClick
+            end
+          end
+          object grdGroupWu: TUniDBGrid
+            Left = 0
+            Top = 0
+            Width = 526
+            Height = 229
+            Hint = ''
+            DataSource = dsGroupWu
+            Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
+            ReadOnly = True
+            WebOptions.Paged = False
+            WebOptions.FetchAll = True
+            LoadMask.Message = 'Loading data...'
+            EnableColumnHide = False
+            Align = alClient
+            TabOrder = 1
+            Columns = <
+              item
+                FieldName = 'work_unit'
+                Title.Caption = 'WorkUnit'
+                Width = 275
+              end
+              item
+                FieldName = 'instrument_name'
+                Title.Caption = 'Alat'
+                Width = 165
+              end
+              item
+                FieldName = 'is_active'
+                Title.Caption = 'Aktif'
+                Width = 48
+              end>
+          end
         end
-        item
-          FieldName = 'test_cnt'
-          Title.Caption = 'Jml Test'
-          Width = 68
+        object splWu: TUniSplitter
+          Left = 0
+          Top = 331
+          Width = 526
+          Height = 6
+          Cursor = crVSplit
+          Hint = ''
+          Align = alBottom
+          ParentColor = False
+          Color = 15787740
         end
-        item
-          FieldName = 'is_active'
-          Title.Caption = 'Aktif'
-          Width = 55
-        end>
+        object pnlWuPicker: TUniContainerPanel
+          Left = 0
+          Top = 337
+          Width = 526
+          Height = 225
+          Hint = ''
+          ParentColor = False
+          Align = alBottom
+          TabOrder = 2
+          object pnlWuPickerTop: TUniContainerPanel
+            Left = 0
+            Top = 0
+            Width = 526
+            Height = 36
+            Hint = ''
+            ParentColor = False
+            Color = 15397618
+            Align = alTop
+            TabOrder = 0
+            object lblWuPickerTitle: TUniLabel
+              Left = 10
+              Top = 10
+              Width = 110
+              Height = 15
+              Hint = ''
+              Caption = 'WorkUnit Tersedia:'
+              ParentFont = False
+              Font.Height = -12
+              Font.Name = 'Roboto'
+              Font.Style = [fsBold]
+              TabOrder = 0
+            end
+            object edCariWu: TUniEdit
+              Left = 126
+              Top = 6
+              Width = 175
+              Height = 24
+              Hint = ''
+              Text = ''
+              TabOrder = 1
+              OnKeyPress = edCariWuKeyPress
+            end
+            object btnCariWu: TUniButton
+              Left = 307
+              Top = 5
+              Width = 56
+              Height = 26
+              Hint = ''
+              Caption = 'Cari'
+              TabOrder = 2
+              OnClick = btnCariWuClick
+            end
+            object btnAssignWu: TUniButton
+              Left = 369
+              Top = 5
+              Width = 148
+              Height = 26
+              Hint = ''
+              Caption = '+ Masukkan ke Group'
+              TabOrder = 3
+              OnClick = btnAssignWuClick
+            end
+          end
+          object grdWuPicker: TUniDBGrid
+            Left = 0
+            Top = 36
+            Width = 526
+            Height = 189
+            Hint = ''
+            DataSource = dsWuPicker
+            Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
+            ReadOnly = True
+            WebOptions.Paged = False
+            WebOptions.FetchAll = True
+            LoadMask.Message = 'Loading data...'
+            EnableColumnHide = False
+            Align = alClient
+            TabOrder = 1
+            OnDblClick = grdWuPickerDblClick
+            Columns = <
+              item
+                FieldName = 'work_unit'
+                Title.Caption = 'WorkUnit'
+                Width = 225
+              end
+              item
+                FieldName = 'instrument_name'
+                Title.Caption = 'Alat'
+                Width = 140
+              end
+              item
+                FieldName = 'current_group'
+                Title.Caption = 'Group Saat Ini'
+                Width = 130
+              end>
+          end
+        end
+      end
+      object tsInst: TUniTabSheet
+        Hint = ''
+        Caption = 'Instrumen dalam Group'
+        object grdGroupInst: TUniDBGrid
+          Left = 0
+          Top = 0
+          Width = 526
+          Height = 562
+          Hint = ''
+          DataSource = dsGroupInst
+          Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
+          ReadOnly = True
+          WebOptions.Paged = False
+          WebOptions.FetchAll = True
+          LoadMask.Message = 'Loading data...'
+          EnableColumnHide = False
+          Align = alClient
+          TabOrder = 0
+          Columns = <
+            item
+              FieldName = 'instrument_id'
+              Title.Caption = 'Instrument ID'
+              Width = 105
+            end
+            item
+              FieldName = 'instrument_name'
+              Title.Caption = 'Nama Instrumen'
+              Width = 250
+            end
+            item
+              FieldName = 'test_cnt'
+              Title.Caption = 'Jml Test'
+              Width = 68
+            end
+            item
+              FieldName = 'is_active'
+              Title.Caption = 'Aktif'
+              Width = 55
+            end>
+        end
+      end
     end
   end
   object QGroup: TFDQuery
@@ -382,8 +683,26 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
     Left = 88
     Top = 256
   end
-  object QExec: TFDQuery
+  object QGroupWu: TFDQuery
     Left = 24
     Top = 312
+  end
+  object dsGroupWu: TDataSource
+    DataSet = QGroupWu
+    Left = 88
+    Top = 312
+  end
+  object QWuPicker: TFDQuery
+    Left = 24
+    Top = 368
+  end
+  object dsWuPicker: TDataSource
+    DataSet = QWuPicker
+    Left = 88
+    Top = 368
+  end
+  object QExec: TFDQuery
+    Left = 24
+    Top = 424
   end
 end

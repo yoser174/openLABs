@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 import traceback
+from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
@@ -130,6 +131,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Only query Infinity (read-only) and print a sample; no PostgreSQL changes.",
     )
+    p_recap.add_argument(
+        "--force-locked",
+        action="store_true",
+        help="Override protection and overwrite periods currently LOCKED in cprr_period_lock.",
+    )
 
     subparsers.add_parser(
         "status",
@@ -207,9 +213,10 @@ def _print_dry_run_sample(rows: Sequence[object]) -> None:
     print("    sample (top 5 by jum):")
     for row in sample:
         inst_lbl = row.instrument_name or row.instrument_id or "Manual"
+        wu_lbl = row.work_unit or "-"
         print(
             f"      {row.ext_sample_id or '-'} | {row.r_order_tests} | "
-            f"{row.test_name or '-'} | {inst_lbl} | jum={row.jum}"
+            f"{row.test_name or '-'} | {inst_lbl} | wu={wu_lbl} | jum={row.jum}"
         )
 
 
@@ -232,6 +239,8 @@ def _cmd_recap(settings: Settings, args: argparse.Namespace) -> int:
         openlab_engine = create_openlab_engine(settings)
         openlab_repo = OpenLabRecapRepo(openlab_engine, schema=settings.openlab_schema)
 
+    if getattr(args, "force_locked", False):
+        settings.recap_force_locked = True
     worker = RecapWorker(settings, infinity_repo, openlab_repo)
     inst_label = ", ".join(settings.parsed_instrument_ids()) or "ALL"
     print(f"Recap periods  : {', '.join(periods)} (dry_run={args.dry_run})")
@@ -242,6 +251,11 @@ def _cmd_recap(settings: Settings, args: argparse.Namespace) -> int:
         f"| chunk_days={settings.recap_chunk_days} "
         f"| noindex_hints={settings.infinity_noindex_hints}"
     )
+    if settings.parsed_instrument_ids():
+        print(
+            f"WARNING        : RCP_RECAP_INSTRUMENT_IDS membatasi alat ke [{inst_label}]! "
+            "Kosongkan di .env untuk menarik SEMUA instrumen."
+        )
     try:
         for periode in periods:
             stats = worker.run_period(periode, dry_run=args.dry_run)
@@ -252,6 +266,13 @@ def _cmd_recap(settings: Settings, args: argparse.Namespace) -> int:
                 f"inserted={stats.inserted} updated={stats.updated} deleted={stats.deleted} "
                 f"elapsed={stats.elapsed_ms / 1000.0:.2f}s"
             )
+            inst_counts = Counter(
+                (r.instrument_name or r.instrument_id or "Manual / Tanpa Alat")
+                for r in worker.last_rows
+            )
+            summary = ", ".join(f"{name}={cnt}" for name, cnt in inst_counts.most_common(10))
+            extra = f" (+{len(inst_counts) - 10} alat lain)" if len(inst_counts) > 10 else ""
+            print(f"    instruments ({len(inst_counts)}): {summary or '(none)'}{extra}")
     finally:
         infinity_client.close()
         if openlab_engine is not None:
@@ -302,7 +323,13 @@ def _cmd_check(
         f"openlab_target : {settings.openlab_host}:{settings.openlab_port}/{settings.openlab_db} "
         f"(schema={settings.openlab_schema})"
     )
-    print(f"instruments    : {', '.join(settings.parsed_instrument_ids()) or 'ALL'}")
+    inst_label = ", ".join(settings.parsed_instrument_ids()) or "ALL"
+    print(f"instruments    : {inst_label}")
+    if settings.parsed_instrument_ids():
+        print(
+            f"WARNING        : RCP_RECAP_INSTRUMENT_IDS membatasi alat ke [{inst_label}]! "
+            "Kosongkan di .env untuk menarik SEMUA instrumen."
+        )
     print(
         f"recap_scope    : auto_periods={settings.recap_periods_auto} "
         f"chunk_days={settings.recap_chunk_days} "

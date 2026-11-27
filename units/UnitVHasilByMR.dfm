@@ -457,7 +457,7 @@
       
         'select order_header.pasien_id,order_header.id,order_header.nomor' +
         ','
-      'to_char(order_header.tanggal, ''YYYY-MM-DD HH24:MI:SS'') tanggal,'
+      'to_char(order_header.tanggal, ''YYYY-MM-DD HH24:MI:SS'')::varchar(19) tanggal,'
       'asal_pasien.nama asal_pasien,'
       'dokter.nama dokter'
       'from'

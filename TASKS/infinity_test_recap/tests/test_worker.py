@@ -23,10 +23,16 @@ class FakeOpenLabRepo:
     def __init__(self) -> None:
         self.calls: list[tuple[str, int, bool]] = []
         self.instrument_calls: list[tuple[dict[str, str], list[str]]] = []
+        self.workunit_calls: list[list[tuple[str, str]]] = []
 
     def upsert_instruments(self, instruments: dict[str, str], seen_ids: list[str] = ()) -> int:
         self.instrument_calls.append((dict(instruments), list(seen_ids)))
         return len(instruments)
+
+    def upsert_work_units(self, work_units: list[tuple[str, str]]) -> int:
+        pairs = list(work_units)
+        self.workunit_calls.append(pairs)
+        return len(pairs)
 
     def upsert_period(
         self,
@@ -34,12 +40,13 @@ class FakeOpenLabRepo:
         rows: list[RecapRow],
         *,
         allow_prune: bool = True,
+        force_locked: bool = False,
     ) -> tuple[int, int, int]:
         self.calls.append((periode, len(rows), allow_prune))
         return 2, 1, 0
 
 
-def _row(order_test: str = "OT-1") -> RecapRow:
+def _row(order_test: str = "OT-1", instrument_id: str = "", work_unit: str = "") -> RecapRow:
     return RecapRow(
         periode="202611",
         ext_sample_id="ORD-1",
@@ -49,6 +56,8 @@ def _row(order_test: str = "OT-1") -> RecapRow:
         test_name="Glukosa",
         external_code="GLU",
         jum=2,
+        instrument_id=instrument_id,
+        work_unit=work_unit,
     )
 
 
@@ -92,3 +101,19 @@ def test_run_processes_periods_sequentially() -> None:
     assert [s.periode for s in stats] == ["202610", "202611"]
     assert infinity.calls == ["202610", "202611"]
     assert openlab.calls == [("202610", 1, True), ("202611", 1, True)]
+
+
+def test_write_syncs_work_units_when_present() -> None:
+    rows = [
+        _row("OT-1", "572||1", "Instr.: 6 N. Serie.: MU1#c502#1#1"),
+        _row("OT-2", "572||1", ""),
+    ]
+    infinity = FakeInfinityRepo(rows)
+    openlab = FakeOpenLabRepo()
+    worker = RecapWorker(_settings(), infinity, openlab)
+
+    worker.run_period("202611", dry_run=False)
+
+    assert openlab.workunit_calls == [
+        [("Instr.: 6 N. Serie.: MU1#c502#1#1", "572||1")]
+    ]

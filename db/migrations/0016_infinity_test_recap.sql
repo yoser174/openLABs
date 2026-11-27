@@ -58,16 +58,18 @@ CREATE TABLE IF NOT EXISTS lis.infinity_test_recap (
   r_order_tests   text        NOT NULL,
   r_tests         text        NOT NULL,
   instrument_id   text        NOT NULL DEFAULT '',
+  work_unit       text        NOT NULL DEFAULT '',
   instrument_name text,
   test_name       text,
   external_code   text,
   jum             integer     NOT NULL,
   refreshed_at    timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (periode, r_order_tests, instrument_id)
+  PRIMARY KEY (periode, r_order_tests, instrument_id, work_unit)
 );
 
 ALTER TABLE lis.infinity_test_recap
   ADD COLUMN IF NOT EXISTS instrument_id text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS work_unit text NOT NULL DEFAULT '',
   ADD COLUMN IF NOT EXISTS instrument_name text;
 
 DO $$
@@ -84,10 +86,10 @@ BEGIN
   WHERE c.conrelid = 'lis.infinity_test_recap'::regclass
     AND c.contype = 'p';
 
-  IF v_pk_cols IS DISTINCT FROM 'periode,r_order_tests,instrument_id' THEN
+  IF v_pk_cols IS DISTINCT FROM 'periode,r_order_tests,instrument_id,work_unit' THEN
     ALTER TABLE lis.infinity_test_recap DROP CONSTRAINT IF EXISTS infinity_test_recap_pkey;
     ALTER TABLE lis.infinity_test_recap
-      ADD CONSTRAINT infinity_test_recap_pkey PRIMARY KEY (periode, r_order_tests, instrument_id);
+      ADD CONSTRAINT infinity_test_recap_pkey PRIMARY KEY (periode, r_order_tests, instrument_id, work_unit);
   END IF;
 END
 $$;
@@ -103,6 +105,9 @@ CREATE INDEX IF NOT EXISTS idx_inf_test_recap_period_extsample
 
 CREATE INDEX IF NOT EXISTS idx_inf_test_recap_period_instrument
   ON lis.infinity_test_recap (periode, instrument_id);
+
+CREATE INDEX IF NOT EXISTS idx_inf_test_recap_period_workunit
+  ON lis.infinity_test_recap (periode, work_unit);
 
 DO $$
 BEGIN

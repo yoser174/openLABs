@@ -647,10 +647,10 @@ object frmAdmTest: TfrmAdmTest
     SQL.Strings = (
       'select nn.id,nn.test_id,nn.id as priority,nn.umur_awal,nn.umur_akhir,'
       'su.nama as umur_satuan,jk.nama as jenis_kelamin,'
-      'case when nn.flg_text = '#39'Y'#39' then nn.rujukan else'
+      '(case when nn.flg_text = '#39'Y'#39' then nn.rujukan else'
       'trim(to_char(nn.nilai_min,'#39'FM999999990.999'#39')) || '#39' - '#39' ||'
-      'trim(to_char(nn.nilai_max,'#39'FM999999990.999'#39')) end as nilai_normal,'
-      'nn.keterangan as nilai_kritis'
+      'trim(to_char(nn.nilai_max,'#39'FM999999990.999'#39')) end)::varchar(255) as nilai_normal,'
+      'nn.keterangan::varchar(255) as nilai_kritis'
       'from nilai_normal nn'
       'left join satuan_umur su on su.id = nn.umur_satuan_id'
       'left join jenis_kelamin jk on jk.id = nn.jenis_kelamin_id'

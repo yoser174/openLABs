@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     recap_chunk_days: int = Field(default=7, ge=1, le=31)
     recap_export_host_config_id: int = Field(default=14, ge=1)
     recap_count_validated_only: bool = False
+    recap_patient_sample_prefixes: str = ""
+    recap_qc_sample_patterns: str = "QC,CTRL,CONTROL,CAL,CALIB,CALIBRATOR,BLANK,STD,PME,EQA,DEMO"
+    recap_force_locked: bool = False
 
     # --- Logging ---
     log_dir: Path = Path("logs")
@@ -137,6 +140,20 @@ class Settings(BaseSettings):
         if not self.recap_instrument_ids.strip():
             return ()
         return tuple(t.strip() for t in self.recap_instrument_ids.split(",") if t.strip())
+
+    def parsed_patient_sample_prefixes(self) -> tuple[str, ...]:
+        """Return optional patient SampleID/ExtSampleID prefixes (empty = allow all)."""
+        raw = self.recap_patient_sample_prefixes.strip()
+        if not raw:
+            return ()
+        return tuple(t.strip().upper() for t in raw.split(",") if t.strip())
+
+    def parsed_qc_sample_patterns(self) -> tuple[str, ...]:
+        """Return uppercased tokens marking QC/Calibrator/non-patient samples."""
+        raw = self.recap_qc_sample_patterns.strip()
+        if not raw:
+            return ()
+        return tuple(t.strip().upper() for t in raw.split(",") if t.strip())
 
     def resolved_log_dir(self, base_dir: Path | None = None) -> Path:
         if self.log_dir.is_absolute():

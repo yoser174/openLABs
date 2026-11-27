@@ -110,7 +110,6 @@ type
     procedure WindowTabMenuClick(Sender: TObject);
   private
     PSString: string;
-    FTreeImages: TUniNativeImageList;
     FNavPopupMenu: TUniPopupMenu;
     FInfoPopupMenu: TUniPopupMenu;
     FMenuIds: TStringList;
@@ -676,7 +675,7 @@ var
   Sb: TStringBuilder;
   LokLabel: string;
 
-  procedure AddRow(AIdx: Integer; const AIcon, ATitle, ASub: string);
+  procedure AddRow(AIdx: Integer; const AIconKind, ATitle, ASub: string);
   var
     Bg, Fg, SubFg: string;
   begin
@@ -698,7 +697,9 @@ var
       IntToStr(AIdx) + ''',''x=''+event.clientX,''y=''+event.clientY]);return false;" ' +
       'style="display:flex;align-items:center;padding:4px 6px;border-bottom:1px solid #D8E5E5;' +
       'cursor:pointer;min-height:38px;background:' + Bg + ';color:' + Fg + ';">');
-    Sb.Append('<img src="' + AIcon + '" width="28" height="28" style="flex:0 0 28px;margin-right:7px;"/>');
+    Sb.Append('<span style="flex:0 0 28px;width:28px;height:28px;margin-right:8px;' +
+      'display:inline-flex;align-items:center;justify-content:center;">' +
+      BuildOpenLabsInfoIconSvg(AIconKind, AIdx = FSelectedInfoIdx) + '</span>');
     Sb.Append('<div style="flex:1;line-height:1.2;word-wrap:break-word;">' +
       '<div style="font-weight:bold;font-size:11px;color:' + Fg + ';">' + HtmlEscape(ATitle) + '</div>' +
       '<div style="font-size:10px;color:' + SubFg + ';margin-top:1px;">' + HtmlEscape(ASub) + '</div>' +
@@ -715,26 +716,26 @@ begin
     Sb.Append('<div style="width:100%;height:100%;overflow-y:auto;overflow-x:hidden;' +
       'font-family:Tahoma,Arial,sans-serif;font-size:11px;background:#FFFFFF;">');
 
-    AddRow(0, 'files/img/sysmsg_green.png?v=1',
+    AddRow(0, 'session',
       UniMainModule.UserName + ' - ' + LokLabel,
       'Sesi aktif (Klik: Ganti Password)');
 
-    AddRow(1, 'files/img/sysmsg_yellow.png?v=1',
+    AddRow(1, 'register',
       'Pendaftaran Pasien',
       'Pintasan cepat Ctrl+A');
 
-    AddRow(2, 'files/img/sysmsg_yellow.png?v=1',
+    AddRow(2, 'status',
       'Status Hasil & Pembayaran',
       'Pintasan cepat Ctrl+B');
 
     if FTaskNotifEnabled then
     begin
       if tmCek.Enabled then
-        AddRow(3, 'files/img/sysmsg_green.png?v=1',
+        AddRow(3, 'notif_on',
           'Notifikasi Hasil: Aktif',
           'Klik untuk nonaktifkan / klik kanan setting')
       else
-        AddRow(3, 'files/img/sysmsg_red.png?v=1',
+        AddRow(3, 'notif_off',
           'Notifikasi Hasil: Non Aktif',
           'Klik untuk aktifkan / klik kanan setting');
     end;
@@ -1190,7 +1191,6 @@ end;
 procedure TMainForm.UniFormBeforeShow(Sender: TObject);
 var
   LblClose1, LblClose2: TUniLabel;
-  BulletPath, BulletOpenPath: string;
   Mi: TUniMenuItem;
   SavedSideW, SavedInfoH: Integer;
 begin
@@ -1281,18 +1281,6 @@ begin
       Mi.Caption := 'Refresh Information window';
       Mi.OnClick := InfoCtxRefreshClick;
       FInfoPopupMenu.Items.Add(Mi);
-    end;
-
-    if FTreeImages = nil then
-    begin
-      FTreeImages := TUniNativeImageList.Create(Self);
-      BulletPath := ExtractFilePath(Application.ExeName) + 'files\img\tree_bullet.png';
-      BulletOpenPath := ExtractFilePath(Application.ExeName) + 'files\img\tree_bullet_open.png';
-      if FileExists(BulletPath) then
-        FTreeImages.AddImageFile(BulletPath);
-      if FileExists(BulletOpenPath) then
-        FTreeImages.AddImageFile(BulletOpenPath);
-      NavTree.Images := FTreeImages;
     end;
 
     LblClose1 := TUniLabel.Create(Self);

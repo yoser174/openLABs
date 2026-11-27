@@ -270,9 +270,9 @@
       'when kirim_hasil_log.status = 1 then '#39'Sukses'#39
       'when kirim_hasil_log.status = 9 then '#39'Gagal'#39
       'else '#39'-'#39
-      'end as status,'
+      'end::varchar(20) as status,'
       'kirim_hasil_log.nomor,'
-      'kirim_hasil_log.deskripsi,'
+      'kirim_hasil_log.deskripsi::varchar(500) as deskripsi,'
       'kirim_hasil_log.audit_date,'
       'aguser.user_name'
       'from'

@@ -20,11 +20,16 @@ DECLARE
 BEGIN
   ASSERT lis.fn_period_label_id('209911') = 'November 2099', 'Format label periode gagal';
 
-  INSERT INTO lis.simrs_tindakan_master (kd_tindakan, nm_tindakan, order_count_1y)
+  INSERT INTO lis.test (
+    id, ref_test_id, specimen_id, kode, nama, layanan_id, kelompok_test_id,
+    flg_paket, level, induk_kode_id, cetak_nota, cetak_hasil, ada_subtest,
+    aktif, ada_hasil, ada_harga, jenis_sample_id, alat_id, flag,
+    flg_confidential, organisasi_id
+  )
   VALUES
-    ('CPRR-EL', 'Paket Elektrolit CPRR', 2),
-    ('CPRR-UN', 'Tindakan Tanpa Map', 1)
-  ON CONFLICT (kd_tindakan) DO UPDATE SET nm_tindakan = EXCLUDED.nm_tindakan;
+    ('TST18_EL', 0, 0, 'CPRR-EL', 'Paket Elektrolit CPRR', 0, 0, 'N', 1, 0, 'N', 'N', 'N', 'Y', 'Y', 'N', 0, 0, ' ', 0, 1),
+    ('TST18_UN', 0, 0, 'CPRR-UN', 'Tindakan Tanpa Map',    0, 0, 'N', 1, 0, 'N', 'N', 'N', 'Y', 'Y', 'N', 0, 0, ' ', 0, 1)
+  ON CONFLICT (id) DO UPDATE SET kode = EXCLUDED.kode, nama = EXCLUDED.nama, aktif = 'Y';
 
   INSERT INTO lis.infinity_test_master (
     r_tests, test_name, external_code, reagent_code, reagent_name, reagent_per_test, source
@@ -38,11 +43,11 @@ BEGIN
     reagent_name = EXCLUDED.reagent_name,
     reagent_per_test = EXCLUDED.reagent_per_test;
 
-  INSERT INTO lis.simrs_tindakan_infinity_map (kd_tindakan, r_tests, status, mapping_source)
+  INSERT INTO lis.test_infinity_map (test_id, r_tests, status, mapping_source, is_primary)
   VALUES
-    ('CPRR-EL', 'INF-NA-C', 'ACTIVE', 'MANUAL'),
-    ('CPRR-EL', 'INF-K-C',  'ACTIVE', 'MANUAL')
-  ON CONFLICT (kd_tindakan, r_tests) DO NOTHING;
+    ('TST18_EL', 'INF-NA-C', 'ACTIVE', 'MANUAL', true),
+    ('TST18_EL', 'INF-K-C',  'ACTIVE', 'MANUAL', true)
+  ON CONFLICT (test_id, r_tests) DO UPDATE SET status = 'ACTIVE';
 
   -- Order SIMRS bulan Nov 2099: 2 order paket elektrolit + 1 order tanpa mapping
   INSERT INTO lis.worklist_tindakan (no_pendaftaran, kd_tindakan, nm_tindakan, tgl_tindakan)
@@ -79,16 +84,17 @@ BEGIN
   ASSERT v_kpi_runs = 6, format('Expected total_runs=6, got %s', v_kpi_runs);
   ASSERT v_kpi_reagent = 7.500, format('Expected total_reagent_used=7.500, got %s', v_kpi_reagent);
   ASSERT v_kpi_rerun = 3, format('Expected total_rerun_count=3, got %s', v_kpi_rerun);
-  ASSERT v_kpi_rerun_pct = 50.00, format('Expected overall_rerun_pct=50.00, got %s', v_kpi_rerun_pct);
+  -- Standar Fair CPRR (0026): % Rerun = chargeable_rerun / reportable_tests = 3 / 3 = 100.00%
+  ASSERT v_kpi_rerun_pct = 100.00, format('Expected overall_rerun_pct=100.00, got %s', v_kpi_rerun_pct);
   ASSERT v_kpi_matched = 2, format('Expected matched_tests=2, got %s', v_kpi_matched);
   ASSERT v_kpi_unmatched = 1, format('Expected unmatched_tests=1, got %s', v_kpi_unmatched);
 
-  -- Cek ringkasan reagen ISE Electrolyte Kit (1+3=4 runs, 2 reruns -> 50.00%)
+  -- Cek ringkasan reagen ISE Electrolyte Kit (2 reportable, 1+3=4 runs, 2 reruns -> 100.00%)
   SELECT total_runs, rerun_pct
   INTO v_reag_runs, v_reag_rerun_pct
   FROM lis.fn_cprr_monthly_by_reagent('209911')
   WHERE reagent_name = 'ISE Electrolyte Kit';
-  ASSERT v_reag_runs = 4 AND v_reag_rerun_pct = 50.00,
+  ASSERT v_reag_runs = 4 AND v_reag_rerun_pct = 100.00,
     format('Reagent ISE mismatch: runs=%s pct=%s', v_reag_runs, v_reag_rerun_pct);
 
   -- Anti double-counting di fn_cprr_monthly_detail

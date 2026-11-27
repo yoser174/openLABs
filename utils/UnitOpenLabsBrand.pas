@@ -67,6 +67,10 @@ function BuildOpenLabsTreeCubeSvg: string;
 function BuildOpenLabsTreeCubeCssUrl: string;
 function BuildOpenLabsManufacturerSvg: string;
 function BuildOpenLabsInformationSvg: string;
+function BuildOpenLabsFaviconDataUrl: string;
+function BuildOpenLabsInfoIconSvg(const AKind: string;
+  ASelected: Boolean = False): string;
+function BuildOpenLabsWarningIconSvg(ASize: Integer = 18): string;
 
 implementation
 
@@ -224,6 +228,115 @@ begin
     '<line x1="39.5" y1="14.5" x2="39.5" y2="62.5" stroke="#000000" stroke-width="3.2"/>' +
     '<circle cx="57" cy="29" r="4.3" fill="#000000"/>' +
     '<path fill="#000000" d="M50,36 H61.5 V50 H65 V54 H49.5 V50 H53 V40 H50 Z"/>' +
+    '</svg>';
+end;
+
+function BuildOpenLabsFaviconDataUrl: string;
+var
+  S: string;
+begin
+  S :=
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 96 96">' +
+    '<defs>' +
+    '<linearGradient id="olFav" x1="0%" y1="0%" x2="0%" y2="100%">' +
+    '<stop offset="0%" stop-color="#769D9E"/>' +
+    '<stop offset="100%" stop-color="#5B8587"/>' +
+    '</linearGradient>' +
+    '</defs>' +
+    '<circle cx="48" cy="48" r="42" fill="url(#olFav)"/>' +
+    '<path d="M37,22 H59 A2.2,2.2 0 0 1 59,26.4 H54.5 V38.5 L75,69.5 Q77,73.5 72.5,73.5 H23.5 Q19,73.5 21,69.5 L41.5,38.5 V26.4 H37 A2.2,2.2 0 0 1 37,22 Z" fill="#F5EFE4"/>' +
+    '<polygon points="45.2,45.5 50.8,45.5 69.5,69.2 26.5,69.2" fill="#34405E"/>' +
+    '<circle cx="48" cy="43.5" r="2.1" fill="#E56B54"/>' +
+    '<circle cx="43.5" cy="52" r="2.2" fill="#D94E3B"/>' +
+    '<circle cx="52" cy="54.8" r="2.0" fill="#E56B54"/>' +
+    '<circle cx="39.5" cy="60.5" r="2.4" fill="#D94E3B"/>' +
+    '<circle cx="47.5" cy="63" r="2.5" fill="#D94E3B"/>' +
+    '<circle cx="56" cy="61.5" r="2.3" fill="#E56B54"/>' +
+    '<circle cx="35.5" cy="65.8" r="1.9" fill="#E56B54"/>' +
+    '<circle cx="52.5" cy="66.2" r="2.0" fill="#D94E3B"/>' +
+    '</svg>';
+  S := StringReplace(S, '%', '%25', [rfReplaceAll]);
+  S := StringReplace(S, '#', '%23', [rfReplaceAll]);
+  S := StringReplace(S, '"', '''', [rfReplaceAll]);
+  S := StringReplace(S, '<', '%3C', [rfReplaceAll]);
+  S := StringReplace(S, '>', '%3E', [rfReplaceAll]);
+  Result := 'data:image/svg+xml;utf8,' + S;
+end;
+
+function BuildOpenLabsInfoIconSvg(const AKind: string;
+  ASelected: Boolean): string;
+var
+  GradId, Stop0, Stop1, Stop2, Stop3, RingStroke, TriStroke, SheenOpacity: string;
+begin
+  if SameText(AKind, 'green') or SameText(AKind, 'blue') or
+    SameText(AKind, 'session') or SameText(AKind, 'notif_on') then
+  begin
+    GradId := 'olSysPlayBlue';
+    Stop0 := '#92C5F8';
+    Stop1 := '#5998E0';
+    Stop2 := '#1F5B9E';
+    Stop3 := '#073162';
+    RingStroke := '#0E2E54';
+    TriStroke := '#0E3B6E';
+    SheenOpacity := '0.26';
+  end
+  else if SameText(AKind, 'yellow') or SameText(AKind, 'register') or
+    SameText(AKind, 'status') then
+  begin
+    GradId := 'olSysPlayYellow';
+    Stop0 := '#FFFDF2';
+    Stop1 := '#FFF2C2';
+    Stop2 := '#FFD26B';
+    Stop3 := '#F4B436';
+    RingStroke := '#C89124';
+    TriStroke := '#C89124';
+    SheenOpacity := '0.32';
+  end
+  else
+  begin
+    GradId := 'olSysPlayRed';
+    Stop0 := '#FFC2C7';
+    Stop1 := '#F9848C';
+    Stop2 := '#C8222E';
+    Stop3 := '#8B0812';
+    RingStroke := '#7D0A12';
+    TriStroke := '#8E1019';
+    SheenOpacity := '0.26';
+  end;
+
+  if ASelected then
+    ;
+
+  Result :=
+    '<svg width="28" height="28" viewBox="0 0 32 32" ' +
+    'style="display:block;flex:0 0 28px;" aria-hidden="true">' +
+    '<defs>' +
+    '<radialGradient id="' + GradId + '" cx="34%" cy="28%" r="72%" fx="30%" fy="24%">' +
+    '<stop offset="0%" stop-color="' + Stop0 + '"/>' +
+    '<stop offset="28%" stop-color="' + Stop1 + '"/>' +
+    '<stop offset="68%" stop-color="' + Stop2 + '"/>' +
+    '<stop offset="100%" stop-color="' + Stop3 + '"/>' +
+    '</radialGradient>' +
+    '</defs>' +
+    '<circle cx="16" cy="16" r="14.2" fill="url(#' + GradId + ')" ' +
+    'stroke="' + RingStroke + '" stroke-width="1.35"/>' +
+    '<ellipse cx="12.5" cy="9.5" rx="7.5" ry="4.2" transform="rotate(-22 12.5 9.5)" ' +
+    'fill="#FFFFFF" fill-opacity="' + SheenOpacity + '"/>' +
+    '<path d="M11.6,8.0 H14.8 L23.2,16.0 L14.8,24.0 H11.6 Z" ' +
+    'fill="#FFFFFF" stroke="' + TriStroke + '" stroke-width="1.65" stroke-linejoin="round"/>' +
+    '</svg>';
+end;
+
+function BuildOpenLabsWarningIconSvg(ASize: Integer): string;
+begin
+  if ASize <= 0 then
+    ASize := 18;
+  Result :=
+    '<svg width="' + IntToStr(ASize) + '" height="' + IntToStr(ASize) + '" ' +
+    'viewBox="0 0 20 20" style="display:block;" aria-hidden="true">' +
+    '<circle cx="10" cy="10" r="9.2" fill="#E44061"/>' +
+    '<path d="M6.0,6.0 L14.0,14.0 M14.0,6.0 L6.0,14.0" ' +
+    'fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="butt"/>' +
     '</svg>';
 end;
 

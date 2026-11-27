@@ -29,7 +29,7 @@
 	</style>
 	<style name="AlertRerun" style="ZebraRow" hTextAlign="Right" vTextAlign="Middle">
 		<conditionalStyle>
-			<conditionExpression><![CDATA[$F{rerun_pct} != null && $F{rerun_pct}.doubleValue() >= 5.0]]></conditionExpression>
+			<conditionExpression><![CDATA[$F{rerun_pct} != null && $F{rerun_pct}.doubleValue() > ($F{kpi_rerun_threshold_pct} != null ? $F{kpi_rerun_threshold_pct}.doubleValue() : 5.0)]]></conditionExpression>
 			<style forecolor="#C0392B" isBold="true"/>
 		</conditionalStyle>
 	</style>
@@ -63,8 +63,8 @@
 	<queryString language="SQL">
 		<![CDATA[
 SELECT
-  k.periode                  AS kpi_periode,
-  k.period_label             AS kpi_period_label,
+  k.periode                     AS kpi_periode,
+  k.period_label                AS kpi_period_label,
   COALESCE(
     (
       SELECT g.group_name || COALESCE(' (' || NULLIF(BTRIM(g.vendor_name), '') || ')', '')
@@ -76,23 +76,37 @@ SELECT
       WHEN BTRIM(COALESCE($P{PARAM4}, '')) = '__UNGROUPED__' THEN 'Belum Dikelompokkan'
       ELSE 'Semua Group / Vendor'
     END
-  )                          AS kpi_group_label,
-  k.simrs_total_orders       AS kpi_simrs_total_orders,
-  k.simrs_mapped_orders      AS kpi_simrs_mapped_orders,
-  k.total_reportable_tests   AS kpi_reportable_tests,
-  k.total_runs               AS kpi_total_runs,
-  k.total_reagent_used       AS kpi_total_reagent_used,
-  k.total_rerun_count        AS kpi_total_rerun_count,
-  k.overall_rerun_pct        AS kpi_overall_rerun_pct,
-  k.matched_tests            AS kpi_matched_tests,
-  k.unmatched_tests          AS kpi_unmatched_tests,
-  k.matched_pct              AS kpi_matched_pct,
+  )                             AS kpi_group_label,
+  k.simrs_total_orders          AS kpi_simrs_total_orders,
+  k.simrs_mapped_orders         AS kpi_simrs_mapped_orders,
+  k.total_reportable_tests      AS kpi_reportable_tests,
+  k.total_runs                  AS kpi_total_runs,
+  k.total_reagent_used          AS kpi_total_reagent_used,
+  k.total_rerun_count           AS kpi_total_rerun_count,
+  k.overall_rerun_pct           AS kpi_overall_rerun_pct,
+  k.matched_tests               AS kpi_matched_tests,
+  k.unmatched_tests             AS kpi_unmatched_tests,
+  k.matched_pct                 AS kpi_matched_pct,
+  k.rerun_threshold_pct         AS kpi_rerun_threshold_pct,
+  k.vendor_fault_rerun          AS kpi_vendor_fault_rerun,
+  k.chargeable_rerun_count      AS kpi_chargeable_rerun_count,
+  k.free_rerun_quota            AS kpi_free_rerun_quota,
+  k.billable_excess_rerun       AS kpi_billable_excess_rerun,
+  k.total_billable_tests        AS kpi_total_billable_tests,
+  k.est_reportable_cost         AS kpi_est_reportable_cost,
+  k.est_excess_rerun_cost       AS kpi_est_excess_rerun_cost,
+  k.est_total_billable_cost     AS kpi_est_total_billable_cost,
+  k.qc_cal_runs                 AS kpi_qc_cal_runs,
+  k.qc_cal_overhead_pct         AS kpi_qc_cal_overhead_pct,
+  k.non_billable_excluded_runs  AS kpi_non_billable_excluded_runs,
+  k.period_lock_status          AS kpi_period_lock_status,
+  k.bar_number                  AS kpi_bar_number,
   d.reagent_code,
   d.reagent_name,
   d.r_tests,
   d.test_name,
   d.external_code,
-  COALESCE(d.kd_tindakan, '-') AS kd_tindakan,
+  COALESCE(d.kd_tindakan, '-')  AS kd_tindakan,
   d.nm_tindakan,
   d.reconcile_status,
   d.simrs_order_cnt,
@@ -103,7 +117,14 @@ SELECT
   d.reagent_used,
   d.rerun_count,
   d.rerun_pct,
-  d.simrs_gap
+  d.simrs_gap,
+  d.vendor_fault_rerun,
+  d.chargeable_rerun,
+  d.billable_excess_rerun,
+  d.total_billable_tests,
+  d.is_calculated,
+  d.unit_cost,
+  d.est_billable_cost
 FROM lis.fn_cprr_monthly_kpi(
   $P{PARAM1},
   COALESCE($P{PARAM5}, ''),
@@ -133,6 +154,20 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 	<field name="kpi_matched_tests" class="java.lang.Long"/>
 	<field name="kpi_unmatched_tests" class="java.lang.Long"/>
 	<field name="kpi_matched_pct" class="java.math.BigDecimal"/>
+	<field name="kpi_rerun_threshold_pct" class="java.math.BigDecimal"/>
+	<field name="kpi_vendor_fault_rerun" class="java.lang.Long"/>
+	<field name="kpi_chargeable_rerun_count" class="java.lang.Long"/>
+	<field name="kpi_free_rerun_quota" class="java.lang.Long"/>
+	<field name="kpi_billable_excess_rerun" class="java.lang.Long"/>
+	<field name="kpi_total_billable_tests" class="java.lang.Long"/>
+	<field name="kpi_est_reportable_cost" class="java.math.BigDecimal"/>
+	<field name="kpi_est_excess_rerun_cost" class="java.math.BigDecimal"/>
+	<field name="kpi_est_total_billable_cost" class="java.math.BigDecimal"/>
+	<field name="kpi_qc_cal_runs" class="java.lang.Long"/>
+	<field name="kpi_qc_cal_overhead_pct" class="java.math.BigDecimal"/>
+	<field name="kpi_non_billable_excluded_runs" class="java.lang.Long"/>
+	<field name="kpi_period_lock_status" class="java.lang.String"/>
+	<field name="kpi_bar_number" class="java.lang.String"/>
 	<field name="reagent_code" class="java.lang.String"/>
 	<field name="reagent_name" class="java.lang.String"/>
 	<field name="r_tests" class="java.lang.String"/>
@@ -150,6 +185,13 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 	<field name="rerun_count" class="java.lang.Long"/>
 	<field name="rerun_pct" class="java.math.BigDecimal"/>
 	<field name="simrs_gap" class="java.lang.Long"/>
+	<field name="vendor_fault_rerun" class="java.lang.Long"/>
+	<field name="chargeable_rerun" class="java.lang.Long"/>
+	<field name="billable_excess_rerun" class="java.lang.Long"/>
+	<field name="total_billable_tests" class="java.lang.Long"/>
+	<field name="is_calculated" class="java.lang.Boolean"/>
+	<field name="unit_cost" class="java.math.BigDecimal"/>
+	<field name="est_billable_cost" class="java.math.BigDecimal"/>
 
 	<variable name="v_grp_reportable" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
 		<variableExpression><![CDATA[$F{reportable_tests} == null ? 0L : $F{reportable_tests}]]></variableExpression>
@@ -157,24 +199,17 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 	<variable name="v_grp_runs" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
 		<variableExpression><![CDATA[$F{total_runs} == null ? 0L : $F{total_runs}]]></variableExpression>
 	</variable>
-	<variable name="v_grp_reagent" class="java.math.BigDecimal" resetType="Group" resetGroup="grpReagent" calculation="Sum">
-		<variableExpression><![CDATA[$F{reagent_used} == null ? java.math.BigDecimal.ZERO : $F{reagent_used}]]></variableExpression>
+	<variable name="v_grp_exempt" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
+		<variableExpression><![CDATA[$F{vendor_fault_rerun} == null ? 0L : $F{vendor_fault_rerun}]]></variableExpression>
 	</variable>
-	<variable name="v_grp_rerun" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
-		<variableExpression><![CDATA[$F{rerun_count} == null ? 0L : $F{rerun_count}]]></variableExpression>
+	<variable name="v_grp_chargeable" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
+		<variableExpression><![CDATA[$F{chargeable_rerun} == null ? 0L : $F{chargeable_rerun}]]></variableExpression>
 	</variable>
-
-	<variable name="v_tot_reportable" class="java.lang.Long" calculation="Sum">
-		<variableExpression><![CDATA[$F{reportable_tests} == null ? 0L : $F{reportable_tests}]]></variableExpression>
+	<variable name="v_grp_excess" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
+		<variableExpression><![CDATA[$F{billable_excess_rerun} == null ? 0L : $F{billable_excess_rerun}]]></variableExpression>
 	</variable>
-	<variable name="v_tot_runs" class="java.lang.Long" calculation="Sum">
-		<variableExpression><![CDATA[$F{total_runs} == null ? 0L : $F{total_runs}]]></variableExpression>
-	</variable>
-	<variable name="v_tot_reagent" class="java.math.BigDecimal" calculation="Sum">
-		<variableExpression><![CDATA[$F{reagent_used} == null ? java.math.BigDecimal.ZERO : $F{reagent_used}]]></variableExpression>
-	</variable>
-	<variable name="v_tot_rerun" class="java.lang.Long" calculation="Sum">
-		<variableExpression><![CDATA[$F{rerun_count} == null ? 0L : $F{rerun_count}]]></variableExpression>
+	<variable name="v_grp_billable" class="java.lang.Long" resetType="Group" resetGroup="grpReagent" calculation="Sum">
+		<variableExpression><![CDATA[$F{total_billable_tests} == null ? 0L : $F{total_billable_tests}]]></variableExpression>
 	</variable>
 
 	<group name="grpReagent" isReprintHeaderOnEachPage="true">
@@ -213,94 +248,110 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 					</graphicElement>
 				</rectangle>
 				<textField>
-					<reportElement x="8" y="1" width="490" height="16" forecolor="#2B3958" uuid="a1111111-1111-1111-1111-111111111105"/>
+					<reportElement x="8" y="1" width="420" height="16" forecolor="#2B3958" uuid="a1111111-1111-1111-1111-111111111105"/>
 					<textElement verticalAlignment="Middle">
 						<font size="8" isBold="true"/>
 					</textElement>
 					<textFieldExpression><![CDATA["Subtotal Reagen: " + $F{reagent_name}]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0">
-					<reportElement x="516" y="1" width="54" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111106"/>
-					<box rightPadding="4"/>
+					<reportElement x="442" y="1" width="52" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111106"/>
+					<box rightPadding="3"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font size="8" isBold="true"/>
 					</textElement>
 					<textFieldExpression><![CDATA[$V{v_grp_reportable}]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0">
-					<reportElement x="570" y="1" width="54" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111107"/>
-					<box rightPadding="4"/>
+					<reportElement x="494" y="1" width="48" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111107"/>
+					<box rightPadding="3"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font size="8" isBold="true"/>
 					</textElement>
 					<textFieldExpression><![CDATA[$V{v_grp_runs}]]></textFieldExpression>
 				</textField>
-				<textField pattern="#,##0.##">
-					<reportElement x="624" y="1" width="56" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111108"/>
-					<box rightPadding="4"/>
+				<textField pattern="#,##0">
+					<reportElement x="542" y="1" width="44" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111108"/>
+					<box rightPadding="3"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font size="8" isBold="true"/>
 					</textElement>
-					<textFieldExpression><![CDATA[$V{v_grp_reagent}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$V{v_grp_exempt}]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0">
-					<reportElement x="680" y="1" width="52" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111109"/>
-					<box rightPadding="4"/>
+					<reportElement x="586" y="1" width="46" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111109"/>
+					<box rightPadding="3"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font size="8" isBold="true"/>
 					</textElement>
-					<textFieldExpression><![CDATA[$V{v_grp_rerun}]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$V{v_grp_chargeable}]]></textFieldExpression>
 				</textField>
 				<textField pattern="#,##0.00'%'">
-					<reportElement x="732" y="1" width="54" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111110"/>
+					<reportElement x="632" y="1" width="46" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111110"/>
+					<box rightPadding="3"/>
+					<textElement textAlignment="Right" verticalAlignment="Middle">
+						<font size="8" isBold="true"/>
+					</textElement>
+					<textFieldExpression><![CDATA[($V{v_grp_reportable} != null && $V{v_grp_reportable}.longValue() > 0L) ? new java.math.BigDecimal(100.0 * ($V{v_grp_chargeable} == null ? 0.0 : $V{v_grp_chargeable}.doubleValue()) / $V{v_grp_reportable}.doubleValue()).setScale(2, java.math.RoundingMode.HALF_UP) : java.math.BigDecimal.ZERO]]></textFieldExpression>
+				</textField>
+				<textField pattern="#,##0">
+					<reportElement x="678" y="1" width="46" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111111"/>
+					<box rightPadding="3"/>
+					<textElement textAlignment="Right" verticalAlignment="Middle">
+						<font size="8" isBold="true"/>
+					</textElement>
+					<textFieldExpression><![CDATA[$V{v_grp_excess}]]></textFieldExpression>
+				</textField>
+				<textField pattern="#,##0">
+					<reportElement x="724" y="1" width="62" height="16" forecolor="#1A2433" uuid="a1111111-1111-1111-1111-111111111112"/>
 					<box rightPadding="4"/>
 					<textElement textAlignment="Right" verticalAlignment="Middle">
 						<font size="8" isBold="true"/>
 					</textElement>
-					<textFieldExpression><![CDATA[($V{v_grp_runs} != null && $V{v_grp_runs}.longValue() > 0L) ? new java.math.BigDecimal(100.0 * ($V{v_grp_rerun} == null ? 0.0 : $V{v_grp_rerun}.doubleValue()) / $V{v_grp_runs}.doubleValue()).setScale(2, java.math.RoundingMode.HALF_UP) : java.math.BigDecimal.ZERO]]></textFieldExpression>
+					<textFieldExpression><![CDATA[$V{v_grp_billable}]]></textFieldExpression>
 				</textField>
 			</band>
 		</groupFooter>
 	</group>
 
 	<title>
-		<band height="114" splitType="Stretch">
+		<band height="122" splitType="Stretch">
 			<!-- Header Banner -->
 			<rectangle>
-				<reportElement x="0" y="0" width="786" height="46" backcolor="#2B3958" uuid="b1111111-1111-1111-1111-111111111101"/>
+				<reportElement x="0" y="0" width="786" height="48" backcolor="#2B3958" uuid="b1111111-1111-1111-1111-111111111101"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<rectangle>
-				<reportElement x="0" y="46" width="786" height="3" backcolor="#4D7A7B" uuid="b1111111-1111-1111-1111-111111111102"/>
+				<reportElement x="0" y="48" width="786" height="3" backcolor="#4D7A7B" uuid="b1111111-1111-1111-1111-111111111102"/>
 				<graphicElement>
 					<pen lineWidth="0.0"/>
 				</graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="14" y="6" width="520" height="20" forecolor="#FFFFFF" uuid="b1111111-1111-1111-1111-111111111103"/>
+				<reportElement x="14" y="5" width="510" height="20" forecolor="#FFFFFF" uuid="b1111111-1111-1111-1111-111111111103"/>
 				<textElement verticalAlignment="Middle">
-					<font size="14" isBold="true"/>
+					<font size="13" isBold="true"/>
 				</textElement>
-				<text><![CDATA[LAPORAN REKONSILIASI CPRR — COBAS INFINITY vs SIMRS]]></text>
+				<text><![CDATA[BERITA ACARA REKONSILIASI CPRR — INFINITY vs SIMRS]]></text>
 			</staticText>
 			<textField>
-				<reportElement x="14" y="27" width="520" height="14" forecolor="#D3E2E2" uuid="b1111111-1111-1111-1111-111111111104"/>
+				<reportElement x="14" y="27" width="510" height="15" forecolor="#D3E2E2" uuid="b1111111-1111-1111-1111-111111111104"/>
 				<textElement verticalAlignment="Middle">
-					<font size="9"/>
+					<font size="8.5"/>
 				</textElement>
-				<textFieldExpression><![CDATA["OpenLABs Laboratory Information System  |  Periode: " + ($F{kpi_period_label} != null ? $F{kpi_period_label} : $P{PARAM1})]]></textFieldExpression>
+				<textFieldExpression><![CDATA["OpenLABs LIS  |  Periode: " + ($F{kpi_period_label} != null ? $F{kpi_period_label} : $P{PARAM1}) + "  |  BAR: " + ($F{kpi_bar_number} != null ? $F{kpi_bar_number} : "-") + " [" + ($F{kpi_period_lock_status} != null ? $F{kpi_period_lock_status} : "OPEN") + "]"]]></textFieldExpression>
 			</textField>
 			<textField>
-				<reportElement x="540" y="8" width="234" height="15" forecolor="#FFFFFF" uuid="b1111111-1111-1111-1111-111111111105"/>
+				<reportElement x="530" y="7" width="244" height="15" forecolor="#FFFFFF" uuid="b1111111-1111-1111-1111-111111111105"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="8" isBold="true"/>
 				</textElement>
 				<textFieldExpression><![CDATA["Group: " + ($F{kpi_group_label} != null ? $F{kpi_group_label} : "Semua") + " | " + (($P{PARAM2} == null || $P{PARAM2}.trim().isEmpty()) ? "Semua Reagen" : $P{PARAM2})]]></textFieldExpression>
 			</textField>
 			<textField pattern="dd MMM yyyy HH:mm">
-				<reportElement x="540" y="26" width="234" height="14" forecolor="#D3E2E2" uuid="b1111111-1111-1111-1111-111111111106"/>
+				<reportElement x="530" y="27" width="244" height="14" forecolor="#D3E2E2" uuid="b1111111-1111-1111-1111-111111111106"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle">
 					<font size="8"/>
 				</textElement>
@@ -309,103 +360,103 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 
 			<!-- 5 Executive KPI Cards -->
 			<rectangle>
-				<reportElement x="0" y="56" width="150" height="50" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111101"/>
+				<reportElement x="0" y="58" width="150" height="56" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111101"/>
 				<graphicElement><pen lineWidth="0.75" lineColor="#C2D6D6"/></graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="8" y="60" width="134" height="12" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111102"/>
+				<reportElement x="8" y="62" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111102"/>
 				<textElement><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[ORDER TINDAKAN SIMRS]]></text>
 			</staticText>
 			<textField pattern="#,##0">
-				<reportElement x="8" y="73" width="134" height="18" forecolor="#1A2433" uuid="b2111111-1111-1111-1111-111111111103"/>
+				<reportElement x="8" y="74" width="134" height="18" forecolor="#1A2433" uuid="b2111111-1111-1111-1111-111111111103"/>
 				<textElement><font size="13" isBold="true"/></textElement>
 				<textFieldExpression><![CDATA[$F{kpi_simrs_total_orders} == null ? 0L : $F{kpi_simrs_total_orders}]]></textFieldExpression>
 			</textField>
 			<textField>
-				<reportElement x="8" y="92" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111104"/>
+				<reportElement x="8" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111104"/>
 				<textElement><font size="7"/></textElement>
-				<textFieldExpression><![CDATA["Ter-map Infinity: " + ($F{kpi_simrs_mapped_orders} == null ? 0L : $F{kpi_simrs_mapped_orders})]]></textFieldExpression>
+				<textFieldExpression><![CDATA["Ter-map: " + ($F{kpi_simrs_mapped_orders} == null ? 0L : $F{kpi_simrs_mapped_orders}) + " (batal/rujuk exc.)"]]></textFieldExpression>
 			</textField>
 
 			<rectangle>
-				<reportElement x="159" y="56" width="150" height="50" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111105"/>
+				<reportElement x="159" y="58" width="150" height="56" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111105"/>
 				<graphicElement><pen lineWidth="0.75" lineColor="#C2D6D6"/></graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="167" y="60" width="134" height="12" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111106"/>
+				<reportElement x="167" y="62" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111106"/>
 				<textElement><font size="7" isBold="true"/></textElement>
-				<text><![CDATA[REPORTABLE INFINITY]]></text>
+				<text><![CDATA[REPORTABLE BILLABLE]]></text>
 			</staticText>
 			<textField pattern="#,##0">
-				<reportElement x="167" y="73" width="134" height="18" forecolor="#1A2433" uuid="b2111111-1111-1111-1111-111111111107"/>
+				<reportElement x="167" y="74" width="134" height="18" forecolor="#1A2433" uuid="b2111111-1111-1111-1111-111111111107"/>
 				<textElement><font size="13" isBold="true"/></textElement>
 				<textFieldExpression><![CDATA[$F{kpi_reportable_tests} == null ? 0L : $F{kpi_reportable_tests}]]></textFieldExpression>
 			</textField>
-			<staticText>
-				<reportElement x="167" y="92" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111108"/>
-				<textElement><font size="7"/></textElement>
-				<text><![CDATA[Jumlah item hasil unik]]></text>
-			</staticText>
-
-			<rectangle>
-				<reportElement x="318" y="56" width="150" height="50" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111109"/>
-				<graphicElement><pen lineWidth="0.75" lineColor="#C2D6D6"/></graphicElement>
-			</rectangle>
-			<staticText>
-				<reportElement x="326" y="60" width="134" height="12" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111110"/>
-				<textElement><font size="7" isBold="true"/></textElement>
-				<text><![CDATA[TEST TERPAKAI (RUNS)]]></text>
-			</staticText>
-			<textField pattern="#,##0">
-				<reportElement x="326" y="73" width="134" height="18" forecolor="#1A2433" uuid="b2111111-1111-1111-1111-111111111111"/>
-				<textElement><font size="13" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[$F{kpi_total_runs} == null ? 0L : $F{kpi_total_runs}]]></textFieldExpression>
-			</textField>
 			<textField>
-				<reportElement x="326" y="92" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111112"/>
+				<reportElement x="167" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111108"/>
 				<textElement><font size="7"/></textElement>
-				<textFieldExpression><![CDATA["Konsumsi Reagen: " + ($F{kpi_total_reagent_used} == null ? "0" : $F{kpi_total_reagent_used}.stripTrailingZeros().toPlainString())]]></textFieldExpression>
+				<textFieldExpression><![CDATA["Runs: " + ($F{kpi_total_runs} == null ? 0L : $F{kpi_total_runs}) + " | Excl: " + ($F{kpi_non_billable_excluded_runs} == null ? 0L : $F{kpi_non_billable_excluded_runs})]]></textFieldExpression>
 			</textField>
 
 			<rectangle>
-				<reportElement x="477" y="56" width="150" height="50" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111113"/>
+				<reportElement x="318" y="58" width="150" height="56" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111109"/>
 				<graphicElement><pen lineWidth="0.75" lineColor="#C2D6D6"/></graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="485" y="60" width="134" height="12" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111114"/>
+				<reportElement x="326" y="62" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111110"/>
 				<textElement><font size="7" isBold="true"/></textElement>
-				<text><![CDATA[PENGULANGAN & % RERUN]]></text>
+				<text><![CDATA[RERUN & % RERUN / REPORTABLE]]></text>
 			</staticText>
 			<textField>
-				<reportElement x="485" y="73" width="134" height="18" forecolor="#D94E3B" uuid="b2111111-1111-1111-1111-111111111115"/>
+				<reportElement x="326" y="74" width="134" height="18" forecolor="#D94E3B" uuid="b2111111-1111-1111-1111-111111111111"/>
 				<textElement><font size="12" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[new java.text.DecimalFormat("#,##0").format($F{kpi_total_rerun_count} == null ? 0L : $F{kpi_total_rerun_count}) + " (" + ($F{kpi_overall_rerun_pct} == null ? "0.00" : $F{kpi_overall_rerun_pct}.toPlainString()) + "%)"]]></textFieldExpression>
+				<textFieldExpression><![CDATA[new java.text.DecimalFormat("#,##0").format($F{kpi_chargeable_rerun_count} == null ? 0L : $F{kpi_chargeable_rerun_count}) + " (" + ($F{kpi_overall_rerun_pct} == null ? "0.00" : $F{kpi_overall_rerun_pct}.toPlainString()) + "%)"]]></textFieldExpression>
 			</textField>
-			<staticText>
-				<reportElement x="485" y="92" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111116"/>
+			<textField>
+				<reportElement x="326" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111112"/>
 				<textElement><font size="7"/></textElement>
-				<text><![CDATA[Rerun / Total Test Terpakai]]></text>
-			</staticText>
+				<textFieldExpression><![CDATA["Exempt: " + ($F{kpi_vendor_fault_rerun} == null ? 0L : $F{kpi_vendor_fault_rerun}) + " | Kuota: " + ($F{kpi_free_rerun_quota} == null ? 0L : $F{kpi_free_rerun_quota})]]></textFieldExpression>
+			</textField>
 
 			<rectangle>
-				<reportElement x="636" y="56" width="150" height="50" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111117"/>
+				<reportElement x="477" y="58" width="150" height="56" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111113"/>
 				<graphicElement><pen lineWidth="0.75" lineColor="#C2D6D6"/></graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="644" y="60" width="134" height="12" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111118"/>
+				<reportElement x="485" y="62" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111114"/>
 				<textElement><font size="7" isBold="true"/></textElement>
-				<text><![CDATA[KECOCOKAN SIMRS]]></text>
+				<text><![CDATA[TOTAL DITAGIHKAN & EXCESS]]></text>
 			</staticText>
 			<textField>
-				<reportElement x="644" y="73" width="134" height="18" forecolor="#4D7A7B" uuid="b2111111-1111-1111-1111-111111111119"/>
+				<reportElement x="485" y="74" width="134" height="18" forecolor="#2B3958" uuid="b2111111-1111-1111-1111-111111111115"/>
+				<textElement><font size="12" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[new java.text.DecimalFormat("#,##0").format($F{kpi_total_billable_tests} == null ? 0L : $F{kpi_total_billable_tests}) + " (+" + ($F{kpi_billable_excess_rerun} == null ? 0L : $F{kpi_billable_excess_rerun}) + ")"]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="485" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111116"/>
+				<textElement><font size="7"/></textElement>
+				<textFieldExpression><![CDATA[($F{kpi_est_total_billable_cost} != null && $F{kpi_est_total_billable_cost}.doubleValue() > 0.0) ? ("Rp " + new java.text.DecimalFormat("#,##0").format($F{kpi_est_total_billable_cost})) : ("Batas Bebas: " + ($F{kpi_rerun_threshold_pct} == null ? "5.00" : $F{kpi_rerun_threshold_pct}.toPlainString()) + "%")]]></textFieldExpression>
+			</textField>
+
+			<rectangle>
+				<reportElement x="636" y="58" width="150" height="56" backcolor="#FFFFFF" uuid="b2111111-1111-1111-1111-111111111117"/>
+				<graphicElement><pen lineWidth="0.75" lineColor="#C2D6D6"/></graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="644" y="62" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111118"/>
+				<textElement><font size="7" isBold="true"/></textElement>
+				<text><![CDATA[KECOCOKAN & QC/CAL]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="644" y="74" width="134" height="18" forecolor="#4D7A7B" uuid="b2111111-1111-1111-1111-111111111119"/>
 				<textElement><font size="13" isBold="true"/></textElement>
 				<textFieldExpression><![CDATA[($F{kpi_matched_pct} == null ? "0.00" : $F{kpi_matched_pct}.toPlainString()) + "%"]]></textFieldExpression>
 			</textField>
 			<textField>
-				<reportElement x="644" y="92" width="134" height="11" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111120"/>
+				<reportElement x="644" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111120"/>
 				<textElement><font size="7"/></textElement>
-				<textFieldExpression><![CDATA["Cocok: " + ($F{kpi_matched_tests} == null ? 0L : $F{kpi_matched_tests}) + " | Selisih: " + ($F{kpi_unmatched_tests} == null ? 0L : $F{kpi_unmatched_tests})]]></textFieldExpression>
+				<textFieldExpression><![CDATA["QC/Cal: " + ($F{kpi_qc_cal_runs} == null ? 0L : $F{kpi_qc_cal_runs}) + " (" + ($F{kpi_qc_cal_overhead_pct} == null ? "0.00" : $F{kpi_qc_cal_overhead_pct}.toPlainString()) + "%)"]]></textFieldExpression>
 			</textField>
 		</band>
 	</title>
@@ -417,59 +468,69 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 				<graphicElement><pen lineWidth="0.0"/></graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="0" y="0" width="54" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111102"/>
-				<box leftPadding="4"/><textElement verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="0" y="0" width="48" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111102"/>
+				<box leftPadding="3"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Kode Inf]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="54" y="0" width="132" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111103"/>
-				<box leftPadding="4"/><textElement verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="48" y="0" width="116" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111103"/>
+				<box leftPadding="3"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Nama Test Infinity]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="186" y="0" width="64" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111104"/>
-				<box leftPadding="4"/><textElement verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="164" y="0" width="54" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111104"/>
+				<box leftPadding="3"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Kd SIMRS]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="250" y="0" width="138" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111105"/>
-				<box leftPadding="4"/><textElement verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="218" y="0" width="110" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111105"/>
+				<box leftPadding="3"/><textElement verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Tindakan SIMRS]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="388" y="0" width="74" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111106"/>
-				<textElement textAlignment="Center" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="328" y="0" width="68" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111106"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Status]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="462" y="0" width="54" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111107"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
-				<text><![CDATA[Order SIMRS]]></text>
+				<reportElement x="396" y="0" width="46" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111107"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
+				<text><![CDATA[SIMRS]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="516" y="0" width="54" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111108"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="442" y="0" width="52" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111108"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Reportable]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="570" y="0" width="54" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111109"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="494" y="0" width="48" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111109"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[Terpakai]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="624" y="0" width="56" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111110"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
-				<text><![CDATA[Reagen]]></text>
+				<reportElement x="542" y="0" width="44" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111110"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
+				<text><![CDATA[Exempt]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="680" y="0" width="52" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111111"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
-				<text><![CDATA[Ulang]]></text>
+				<reportElement x="586" y="0" width="46" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111111"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
+				<text><![CDATA[Rerun]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="732" y="0" width="54" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111112"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement x="632" y="0" width="46" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111112"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
 				<text><![CDATA[% Ulang]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="678" y="0" width="46" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111113"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
+				<text><![CDATA[Excess]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="724" y="0" width="62" height="23" forecolor="#FFFFFF" uuid="c1111111-1111-1111-1111-111111111114"/>
+				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
+				<text><![CDATA[Billable]]></text>
 			</staticText>
 		</band>
 	</columnHeader>
@@ -478,70 +539,82 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 		<band height="17" splitType="Stretch">
 			<printWhenExpression><![CDATA[$F{r_tests} != null]]></printWhenExpression>
 			<textField isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="0" y="0" width="54" height="17" uuid="d1111111-1111-1111-1111-111111111101"/>
-				<box leftPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="ZebraRow" x="0" y="0" width="48" height="17" uuid="d1111111-1111-1111-1111-111111111101"/>
+				<box leftPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{r_tests}]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="54" y="0" width="132" height="17" uuid="d1111111-1111-1111-1111-111111111102"/>
-				<box leftPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="ZebraRow" x="48" y="0" width="116" height="17" uuid="d1111111-1111-1111-1111-111111111102"/>
+				<box leftPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{test_name}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="186" y="0" width="64" height="17" uuid="d1111111-1111-1111-1111-111111111103"/>
-				<box leftPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="ZebraRow" x="164" y="0" width="54" height="17" uuid="d1111111-1111-1111-1111-111111111103"/>
+				<box leftPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{kd_tindakan}]]></textFieldExpression>
 			</textField>
 			<textField textAdjust="StretchHeight" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="250" y="0" width="138" height="17" uuid="d1111111-1111-1111-1111-111111111104"/>
-				<box leftPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="ZebraRow" x="218" y="0" width="110" height="17" uuid="d1111111-1111-1111-1111-111111111104"/>
+				<box leftPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{nm_tindakan}]]></textFieldExpression>
 			</textField>
 			<textField isBlankWhenNull="true">
-				<reportElement style="StatusStyle" x="388" y="0" width="74" height="17" uuid="d1111111-1111-1111-1111-111111111105"/>
+				<reportElement style="StatusStyle" x="328" y="0" width="68" height="17" uuid="d1111111-1111-1111-1111-111111111105"/>
 				<box><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Center" verticalAlignment="Middle"><font size="7"/></textElement>
-				<textFieldExpression><![CDATA["MATCHED".equals($F{reconcile_status}) ? "Cocok" : ("UNMAPPED_TEST".equals($F{reconcile_status}) ? "Belum Di-map" : ("NO_SIMRS_ORDER".equals($F{reconcile_status}) ? "Tanpa Order SIMRS" : ("ORDER_MISMATCH".equals($F{reconcile_status}) ? "Order Berbeda" : $F{reconcile_status})))]]></textFieldExpression>
+				<textElement textAlignment="Center" verticalAlignment="Middle"><font size="6.5"/></textElement>
+				<textFieldExpression><![CDATA["MATCHED".equals($F{reconcile_status}) ? "Cocok" : ("UNMAPPED_TEST".equals($F{reconcile_status}) ? "Belum Di-map" : ("NO_SIMRS_ORDER".equals($F{reconcile_status}) ? "Tanpa Order" : ("ORDER_MISMATCH".equals($F{reconcile_status}) ? "Order Beda" : ("NON_PATIENT_QC".equals($F{reconcile_status}) ? "QC / Non-Pasien" : ("NON_BILLABLE_CALC".equals($F{reconcile_status}) ? "Kalkulasi" : ("UNVALIDATED_NO_RESULT".equals($F{reconcile_status}) ? "Belum Valid" : ("DUPLICATE_PREV_PERIOD".equals($F{reconcile_status}) ? "Duplikat Bln Lalu" : $F{reconcile_status})))))))]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="462" y="0" width="54" height="17" uuid="d1111111-1111-1111-1111-111111111106"/>
-				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="ZebraRow" x="396" y="0" width="46" height="17" uuid="d1111111-1111-1111-1111-111111111106"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{simrs_order_cnt}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="516" y="0" width="54" height="17" uuid="d1111111-1111-1111-1111-111111111107"/>
-				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="ZebraRow" x="442" y="0" width="52" height="17" uuid="d1111111-1111-1111-1111-111111111107"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{reportable_tests}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="570" y="0" width="54" height="17" uuid="d1111111-1111-1111-1111-111111111108"/>
-				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5" isBold="true"/></textElement>
+				<reportElement style="ZebraRow" x="494" y="0" width="48" height="17" uuid="d1111111-1111-1111-1111-111111111108"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{total_runs}]]></textFieldExpression>
 			</textField>
-			<textField pattern="#,##0.##" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="624" y="0" width="56" height="17" uuid="d1111111-1111-1111-1111-111111111109"/>
-				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5"/></textElement>
-				<textFieldExpression><![CDATA[$F{reagent_used}]]></textFieldExpression>
+			<textField pattern="#,##0" isBlankWhenNull="true">
+				<reportElement style="ZebraRow" x="542" y="0" width="44" height="17" uuid="d1111111-1111-1111-1111-111111111109"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
+				<textFieldExpression><![CDATA[$F{vendor_fault_rerun}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0" isBlankWhenNull="true">
-				<reportElement style="ZebraRow" x="680" y="0" width="52" height="17" uuid="d1111111-1111-1111-1111-111111111110"/>
-				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5"/></textElement>
-				<textFieldExpression><![CDATA[$F{rerun_count}]]></textFieldExpression>
+				<reportElement style="ZebraRow" x="586" y="0" width="46" height="17" uuid="d1111111-1111-1111-1111-111111111110"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
+				<textFieldExpression><![CDATA[$F{chargeable_rerun}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00'%'" isBlankWhenNull="true">
-				<reportElement style="AlertRerun" x="732" y="0" width="54" height="17" uuid="d1111111-1111-1111-1111-111111111111"/>
-				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
-				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5"/></textElement>
+				<reportElement style="AlertRerun" x="632" y="0" width="46" height="17" uuid="d1111111-1111-1111-1111-111111111111"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
 				<textFieldExpression><![CDATA[$F{rerun_pct}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0" isBlankWhenNull="true">
+				<reportElement style="ZebraRow" x="678" y="0" width="46" height="17" uuid="d1111111-1111-1111-1111-111111111112"/>
+				<box rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7"/></textElement>
+				<textFieldExpression><![CDATA[$F{billable_excess_rerun}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0" isBlankWhenNull="true">
+				<reportElement style="ZebraRow" x="724" y="0" width="62" height="17" uuid="d1111111-1111-1111-1111-111111111113"/>
+				<box rightPadding="4"><bottomPen lineWidth="0.25" lineColor="#DCE7E7"/></box>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{total_billable_tests}]]></textFieldExpression>
 			</textField>
 		</band>
 	</detail>
@@ -551,11 +624,11 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 			<line>
 				<reportElement x="0" y="1" width="786" height="1" forecolor="#C2D6D6" uuid="e1111111-1111-1111-1111-111111111101"/>
 			</line>
-			<staticText>
-				<reportElement x="0" y="3" width="500" height="14" forecolor="#5A6B7B" uuid="e1111111-1111-1111-1111-111111111102"/>
+			<textField>
+				<reportElement x="0" y="3" width="600" height="14" forecolor="#5A6B7B" uuid="e1111111-1111-1111-1111-111111111102"/>
 				<textElement verticalAlignment="Middle"><font size="7.5"/></textElement>
-				<text><![CDATA[OpenLABs CPRR Reconciliation Report  |  Sumber: Cobas Infinity (lis.infinity_test_recap) & SIMRS (lis.worklist_tindakan)]]></text>
-			</staticText>
+				<textFieldExpression><![CDATA["OpenLABs Fair CPRR Reconciliation  |  BAR: " + ($F{kpi_bar_number} != null ? $F{kpi_bar_number} : "-") + "  |  Sumber: Infinity & SIMRS"]]></textFieldExpression>
+			</textField>
 			<textField>
 				<reportElement x="650" y="3" width="90" height="14" forecolor="#5A6B7B" uuid="e1111111-1111-1111-1111-111111111103"/>
 				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="7.5"/></textElement>
@@ -570,80 +643,105 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 	</pageFooter>
 
 	<summary>
-		<band height="118" splitType="Stretch">
-			<!-- Grand Total Bar -->
+		<band height="136" splitType="Stretch">
+			<!-- Grand Total Bar (menggunakan angka pool resmi KPI agar konsisten & bebas rounding mismatch) -->
 			<rectangle>
 				<reportElement x="0" y="4" width="786" height="22" backcolor="#2B3958" uuid="f1111111-1111-1111-1111-111111111101"/>
 				<graphicElement><pen lineWidth="0.0"/></graphicElement>
 			</rectangle>
 			<staticText>
-				<reportElement x="10" y="5" width="490" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111102"/>
-				<textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
-				<text><![CDATA[GRAND TOTAL PERIODE]]></text>
+				<reportElement x="10" y="5" width="420" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111102"/>
+				<textElement verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement>
+				<text><![CDATA[GRAND TOTAL PERIODE (KONSOLIDASI GROUP / POOL)]]></text>
 			</staticText>
 			<textField pattern="#,##0">
-				<reportElement x="516" y="5" width="54" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111103"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[$V{v_tot_reportable} == null ? 0L : $V{v_tot_reportable}]]></textFieldExpression>
+				<reportElement x="442" y="5" width="52" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111103"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_reportable_tests} == null ? 0L : $F{kpi_reportable_tests}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0">
-				<reportElement x="570" y="5" width="54" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111104"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[$V{v_tot_runs} == null ? 0L : $V{v_tot_runs}]]></textFieldExpression>
-			</textField>
-			<textField pattern="#,##0.##">
-				<reportElement x="624" y="5" width="56" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111105"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[$V{v_tot_reagent} == null ? java.math.BigDecimal.ZERO : $V{v_tot_reagent}]]></textFieldExpression>
+				<reportElement x="494" y="5" width="48" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111104"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_total_runs} == null ? 0L : $F{kpi_total_runs}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0">
-				<reportElement x="680" y="5" width="52" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111106"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[$V{v_tot_rerun} == null ? 0L : $V{v_tot_rerun}]]></textFieldExpression>
+				<reportElement x="542" y="5" width="44" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111105"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_vendor_fault_rerun} == null ? 0L : $F{kpi_vendor_fault_rerun}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0">
+				<reportElement x="586" y="5" width="46" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111106"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_chargeable_rerun_count} == null ? 0L : $F{kpi_chargeable_rerun_count}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.00'%'">
-				<reportElement x="732" y="5" width="54" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111107"/>
-				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8.5" isBold="true"/></textElement>
-				<textFieldExpression><![CDATA[($V{v_tot_runs} != null && $V{v_tot_runs}.longValue() > 0L) ? new java.math.BigDecimal(100.0 * ($V{v_tot_rerun} == null ? 0.0 : $V{v_tot_rerun}.doubleValue()) / $V{v_tot_runs}.doubleValue()).setScale(2, java.math.RoundingMode.HALF_UP) : java.math.BigDecimal.ZERO]]></textFieldExpression>
+				<reportElement x="632" y="5" width="46" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111107"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_overall_rerun_pct} == null ? java.math.BigDecimal.ZERO : $F{kpi_overall_rerun_pct}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0">
+				<reportElement x="678" y="5" width="46" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111108"/>
+				<box rightPadding="3"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_billable_excess_rerun} == null ? 0L : $F{kpi_billable_excess_rerun}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0">
+				<reportElement x="724" y="5" width="62" height="20" forecolor="#FFFFFF" uuid="f1111111-1111-1111-1111-111111111109"/>
+				<box rightPadding="4"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<textFieldExpression><![CDATA[$F{kpi_total_billable_tests} == null ? 0L : $F{kpi_total_billable_tests}]]></textFieldExpression>
 			</textField>
 
 			<!-- Formula Notes -->
-			<staticText>
-				<reportElement x="0" y="32" width="440" height="42" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111108"/>
-				<textElement><font size="7.5"/></textElement>
-				<text><![CDATA[Catatan Perhitungan CPRR:
-- Reportable = jumlah item hasil unik (per item pemeriksaan) di Infinity. Terpakai = SUM(jum) seluruh eksekusi di alat.
-- Pengulangan (Rerun) = SUM(GREATEST(jum - 1, 0)).  % Ulang = (Pengulangan / Terpakai) x 100%.
-- Konsumsi Reagen = SUM(jum x Konsumsi/Test dari master reagen). Angka % Ulang merah bila >= 5,00%.]]></text>
-			</staticText>
+			<textField>
+				<reportElement x="0" y="32" width="330" height="72" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111110"/>
+				<textElement><font size="7"/></textElement>
+				<textFieldExpression><![CDATA["Standar Perhitungan Adil CPRR (Win-Win Formula):\n" +
+"- Reportable Billable = order pasien tervalidasi (ValStatus=1), non-kalkulasi, tidak dobel lintas bulan/modul.\n" +
+"- Rerun Dihitung = Total Rerun - Exempt Vendor/Auto-Dilution. % Ulang = (Rerun Dihitung / Reportable) x 100%.\n" +
+"- Excess Ditagihkan = MAX(0, Rerun Dihitung - Kuota Bebas " + ($F{kpi_rerun_threshold_pct} == null ? "5.00" : $F{kpi_rerun_threshold_pct}.toPlainString()) + "% x Reportable). Merah jika > batas.\n" +
+"- QC & Kalibrasi (" + ($F{kpi_qc_cal_runs} == null ? 0L : $F{kpi_qc_cal_runs}) + " runs / " + ($F{kpi_qc_cal_overhead_pct} == null ? "0.00" : $F{kpi_qc_cal_overhead_pct}.toPlainString()) + "%) tidak ditagih ke pasien."]]></textFieldExpression>
+			</textField>
 
-			<!-- Signature Block -->
+			<!-- Bilateral Signature Block (3 Kolom: Admin LIS + Pihak RS + Pihak Vendor) -->
 			<staticText>
-				<reportElement x="470" y="34" width="145" height="14" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111109"/>
+				<reportElement x="346" y="34" width="136" height="14" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111111"/>
 				<textElement textAlignment="Center"><font size="8"/></textElement>
 				<text><![CDATA[Disiapkan Oleh,]]></text>
 			</staticText>
 			<line>
-				<reportElement x="482" y="90" width="120" height="1" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111110"/>
+				<reportElement x="354" y="92" width="120" height="1" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111112"/>
 			</line>
 			<staticText>
-				<reportElement x="470" y="94" width="145" height="14" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111111"/>
+				<reportElement x="346" y="96" width="136" height="14" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111113"/>
 				<textElement textAlignment="Center"><font size="7.5"/></textElement>
 				<text><![CDATA[Koordinator Teknis / Admin LIS]]></text>
 			</staticText>
 
 			<staticText>
-				<reportElement x="635" y="34" width="150" height="14" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111112"/>
+				<reportElement x="496" y="34" width="138" height="14" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111114"/>
 				<textElement textAlignment="Center"><font size="8"/></textElement>
-				<text><![CDATA[Mengetahui,]]></text>
+				<text><![CDATA[Menyetujui (Pihak RS),]]></text>
 			</staticText>
 			<line>
-				<reportElement x="650" y="90" width="120" height="1" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111113"/>
+				<reportElement x="505" y="92" width="120" height="1" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111115"/>
 			</line>
 			<staticText>
-				<reportElement x="635" y="94" width="150" height="14" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111114"/>
+				<reportElement x="496" y="96" width="138" height="14" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111116"/>
 				<textElement textAlignment="Center"><font size="7.5"/></textElement>
 				<text><![CDATA[Kepala Instalasi Laboratorium]]></text>
+			</staticText>
+
+			<staticText>
+				<reportElement x="646" y="34" width="140" height="14" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111117"/>
+				<textElement textAlignment="Center"><font size="8"/></textElement>
+				<text><![CDATA[Menyetujui (Pihak Vendor),]]></text>
+			</staticText>
+			<line>
+				<reportElement x="656" y="92" width="120" height="1" forecolor="#1A2433" uuid="f1111111-1111-1111-1111-111111111118"/>
+			</line>
+			<staticText>
+				<reportElement x="646" y="96" width="140" height="14" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111119"/>
+				<textElement textAlignment="Center"><font size="7.5"/></textElement>
+				<text><![CDATA[Perwakilan Vendor / App. Spec.]]></text>
 			</staticText>
 		</band>
 	</summary>

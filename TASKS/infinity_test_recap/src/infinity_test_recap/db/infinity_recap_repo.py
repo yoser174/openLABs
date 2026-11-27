@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import structlog
 
@@ -19,6 +20,8 @@ from infinity_test_recap.models import RecapRow
 from infinity_test_recap.periods import parse_period, split_date_range
 
 _MAX_INLINE_VERSION_IDS = 500
+_CAL_KEYWORDS = {"CAL", "CALIB", "CALIBRATOR", "STD"}
+_QC_KEYWORDS = {"QC", "CTRL", "CONTROL"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +60,73 @@ def _quote_sql_literal(value: str) -> str:
 
 def _format_date_param(d: date) -> str:
     return d.strftime("%Y-%m-%d")
+
+
+def _normalize_date_str(value: object) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    if isinstance(value, date):
+        return value.isoformat()
+    s = str(value).strip()
+    if not s:
+        return None
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        return s[:10]
+    if len(s) >= 8 and s[:8].isdigit():
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    return None
+
+
+def classify_sample(
+    ext_sample_id: str | None,
+    sample_id: str | None,
+    *,
+    patient_prefixes: Sequence[str] = (),
+    qc_patterns: Sequence[str] = (
+        "QC",
+        "CTRL",
+        "CONTROL",
+        "CAL",
+        "CALIB",
+        "CALIBRATOR",
+        "BLANK",
+        "STD",
+        "PME",
+        "EQA",
+        "DEMO",
+    ),
+) -> str:
+    """Classify sample as ``CALIBRATOR``, ``QC``, ``NON_PATIENT``, or ``PATIENT``."""
+    candidates = [
+        v.strip().upper()
+        for v in (ext_sample_id, sample_id)
+        if v is not None and v.strip()
+    ]
+    clean_patterns = [p.strip().upper() for p in qc_patterns if p and p.strip()]
+    if candidates and clean_patterns:
+        pattern_re = re.compile(
+            r"(?:^|[^A-Z0-9])("
+            + "|".join(re.escape(p) for p in clean_patterns)
+            + r")(?:$|[^A-Z0-9]|\d)"
+        )
+        for cand in candidates:
+            match = pattern_re.search(cand)
+            if match:
+                tok = match.group(1)
+                if tok in _CAL_KEYWORDS:
+                    return "CALIBRATOR"
+                if tok in _QC_KEYWORDS:
+                    return "QC"
+                return "NON_PATIENT"
+
+    prefixes = tuple(p.strip().upper() for p in patient_prefixes if p and p.strip())
+    if prefixes and candidates:
+        if not any(cand.startswith(prefixes) for cand in candidates):
+            return "NON_PATIENT"
+
+    return "PATIENT"
 
 
 class InfinityRecapRepo:
@@ -131,20 +201,18 @@ class InfinityRecapRepo:
         )
 
     def active_test_version_query(self) -> str:
-        """Small catalog query: active ``tTestVersions.ID -> rTests`` (all or filtered instruments)."""
+        """Small catalog query: ``tTestVersions.ID -> rTests`` (all or filtered instruments)."""
         instruments = self._settings.parsed_instrument_ids()
         if not instruments:
             return (
                 f"SELECT {self._nolock()}tv.ID, tv.rTests "
-                "FROM SQLUser.tTestVersions tv "
-                "WHERE tv.Status = 1"
+                "FROM SQLUser.tTestVersions tv"
             )
         instrument_literals = ", ".join(_quote_sql_literal(inst) for inst in instruments)
         return (
             f"SELECT {self._nolock()}tv.ID, tv.rTests "
             "FROM SQLUser.tTestVersions tv "
-            "WHERE tv.Status = 1 "
-            "AND tv.rTests IN ("
+            "WHERE tv.rTests IN ("
             "SELECT DISTINCT Test "
             "FROM SQLUser.tconTestMapping "
             f"WHERE rInstruments IN ({instrument_literals})"
@@ -185,20 +253,32 @@ class InfinityRecapRepo:
 SELECT
     {self._nolock()}o.ExtSampleID AS ext_sample_id,
     ot.rOrders            AS r_orders,
+    ot.rTests             AS ot_r_tests,
     agg.r_test_versions   AS r_test_versions,
     agg.r_order_tests     AS r_order_tests,
     agg.r_instruments     AS r_instruments,
-    agg.jum               AS jum
+    agg.work_unit         AS work_unit,
+    agg.jum               AS jum,
+    agg.validated_runs    AS validated_runs,
+    agg.rerun_flag_runs   AS rerun_flag_runs,
+    agg.val_date          AS val_date,
+    agg.sample_flag       AS sample_flag,
+    o.SampleID            AS sample_id
 FROM (
     SELECT
         r.rOrderTests   AS r_order_tests,
         r.rTestVersions AS r_test_versions,
         r.rInstruments  AS r_instruments,
-        COUNT(*)        AS jum
+        r.WorkUnit      AS work_unit,
+        COUNT(*)        AS jum,
+        SUM(CASE WHEN r.ValStatus = '1' AND r.ValueResult IS NOT NULL AND r.ValueResult <> '' THEN 1 ELSE 0 END) AS validated_runs,
+        SUM(CASE WHEN r.Rerun <> '0' AND r.Rerun IS NOT NULL THEN 1 ELSE 0 END) AS rerun_flag_runs,
+        MAX(CASE WHEN r.ValStatus = '1' THEN r.ValDate ELSE NULL END) AS val_date,
+        MAX(r.FlagStatus) AS sample_flag
     FROM SQLUser.tResults r
     WHERE r.RegisterDate >= ?
       AND r.RegisterDate <  ?
-{version_clause}{instrument_clause}{validated_clause}    GROUP BY r.rOrderTests, r.rTestVersions, r.rInstruments
+{version_clause}{instrument_clause}{validated_clause}    GROUP BY r.rOrderTests, r.rTestVersions, r.rInstruments, r.WorkUnit
 ) agg
 INNER JOIN SQLUser.tOrderTests ot ON ot.ID = agg.r_order_tests
 INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
@@ -213,10 +293,11 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
     ) -> tuple[str, list[object]]:
         """Build a full-period aggregate query using cached/supplied version IDs."""
         start_date, end_date = parse_period(periode)
+        instruments = self._settings.parsed_instrument_ids()
         resolved_versions = (
             version_ids
             if version_ids is not None
-            else (sorted(self._version_to_test) if self._version_to_test else None)
+            else (sorted(self._version_to_test) if (instruments and self._version_to_test) else None)
         )
         return self.build_window_query(
             start_date,
@@ -284,11 +365,12 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
     def fetch_period_counts(self, periode: str) -> list[RecapRow]:
         """Run chunked period aggregates and enrich rows from cached catalogs."""
         self._ensure_catalogs()
-        if not self._version_to_test:
+        instruments = self._settings.parsed_instrument_ids()
+        if instruments and not self._version_to_test:
             self._log.warning(
-                "No active test versions matched configured instruments",
+                "No test versions matched configured instruments",
                 periode=periode,
-                instruments=self._settings.parsed_instrument_ids() or ("ALL",),
+                instruments=instruments,
             )
             self.last_skipped = 0
             return []
@@ -297,11 +379,19 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
         windows = split_date_range(start_date, end_date, self._settings.recap_chunk_days)
         sql_version_ids = (
             sorted(self._version_to_test)
-            if len(self._version_to_test) <= _MAX_INLINE_VERSION_IDS
+            if (instruments and len(self._version_to_test) <= _MAX_INLINE_VERSION_IDS)
             else None
         )
+        allowed_tests = set(self._version_to_test.values()) if (instruments and self._version_to_test) else None
 
-        totals: dict[tuple[str | None, str, str, str, str], int] = defaultdict(int)
+        totals: dict[tuple[str | None, str, str, str, str, str], int] = defaultdict(int)
+        val_totals: dict[tuple[str | None, str, str, str, str, str], int] = defaultdict(int)
+        rerun_flag_totals: dict[tuple[str | None, str, str, str, str, str], int] = defaultdict(int)
+        max_val_dates: dict[tuple[str | None, str, str, str, str, str], str] = {}
+        flag_sets: dict[tuple[str | None, str, str, str, str, str], set[str]] = defaultdict(set)
+        sample_classes: dict[tuple[str | None, str, str, str, str, str], str] = {}
+        patient_prefixes = self._settings.parsed_patient_sample_prefixes()
+        qc_patterns = self._settings.parsed_qc_sample_patterns()
         skipped = 0
         for chunk_start, chunk_end in windows:
             sql, params = self.build_window_query(
@@ -321,25 +411,63 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
                 elapsed_ms=round(chunk_ms, 1),
             )
             for raw in raw_rows:
-                r_test_versions = _clean(raw[2])
-                r_tests = self._version_to_test.get(r_test_versions or "")
-                if r_tests is None:
-                    continue
-                r_order_tests = _clean(raw[3])
-                if not r_order_tests:
+                ot_r_tests = _clean(raw[2])
+                r_test_versions = _clean(raw[3])
+                if allowed_tests is not None:
+                    r_tests = self._version_to_test.get(r_test_versions or "")
+                    if r_tests is None:
+                        if ot_r_tests and ot_r_tests in allowed_tests:
+                            r_tests = ot_r_tests
+                        else:
+                            continue
+                else:
+                    r_tests = ot_r_tests or self._version_to_test.get(r_test_versions or "")
+
+                r_order_tests = _clean(raw[4])
+                if not r_order_tests or not r_tests:
                     skipped += 1
                     continue
+
                 ext_sample_id = _clean(raw[0])
                 r_orders = _clean(raw[1]) or ""
-                instrument_id = _clean(raw[4]) or ""
-                jum = int(raw[5] or 0)
-                totals[(ext_sample_id, r_orders, r_tests, r_order_tests, instrument_id)] += jum
+                instrument_id = _clean(raw[5]) or ""
+                work_unit = _clean(raw[6]) or ""
+                jum = int(raw[7] or 0)
+                if len(raw) >= 13:
+                    val_runs = int(raw[8] or 0)
+                    rr_flags = int(raw[9] or 0)
+                    val_dt = _normalize_date_str(raw[10])
+                    s_flag = _clean(raw[11])
+                    sample_id = _clean(raw[12])
+                else:
+                    val_runs = jum
+                    rr_flags = 0
+                    val_dt = None
+                    s_flag = None
+                    sample_id = None
 
-        seen_keys: set[tuple[str, str]] = set()
-        collisions: set[tuple[str, str]] = set()
+                key = (ext_sample_id, r_orders, r_tests, r_order_tests, instrument_id, work_unit)
+                totals[key] += jum
+                val_totals[key] += val_runs
+                rerun_flag_totals[key] += rr_flags
+                if val_dt and (key not in max_val_dates or val_dt > max_val_dates[key]):
+                    max_val_dates[key] = val_dt
+                if s_flag:
+                    flag_sets[key].add(s_flag)
+                if key not in sample_classes:
+                    sample_classes[key] = classify_sample(
+                        ext_sample_id,
+                        sample_id,
+                        patient_prefixes=patient_prefixes,
+                        qc_patterns=qc_patterns,
+                    )
+
+        seen_keys: set[tuple[str, str, str]] = set()
+        collisions: set[tuple[str, str, str]] = set()
         rows: list[RecapRow] = []
-        for (ext_sample_id, r_orders, r_tests, r_order_tests, instrument_id), jum in totals.items():
-            row_key = (r_order_tests, instrument_id)
+        for key, jum in totals.items():
+            ext_sample_id, r_orders, r_tests, r_order_tests, instrument_id, work_unit = key
+            row_key = (r_order_tests, instrument_id, work_unit)
             if row_key in seen_keys:
                 collisions.add(row_key)
             else:
@@ -349,6 +477,8 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
                 if instrument_id
                 else "Manual / Tanpa Alat"
             )
+            val_runs = val_totals[key]
+            flags = ",".join(sorted(flag_sets[key])) if flag_sets[key] else None
             rows.append(
                 RecapRow(
                     periode=periode,
@@ -361,12 +491,19 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
                     jum=jum,
                     instrument_id=instrument_id,
                     instrument_name=instrument_name,
+                    work_unit=work_unit,
+                    validated_runs=val_runs,
+                    has_validated=(val_runs > 0),
+                    rerun_flag_runs=rerun_flag_totals[key],
+                    sample_class=sample_classes.get(key, "PATIENT"),
+                    val_date=max_val_dates.get(key),
+                    flag_codes=flags,
                 )
             )
 
         if collisions:
             self._log.warning(
-                "Multiple aggregate keys share the same (r_order_tests, instrument_id)",
+                "Multiple aggregate keys share the same (r_order_tests, instrument_id, work_unit)",
                 periode=periode,
                 colliding_keys=len(collisions),
             )
@@ -378,17 +515,24 @@ INNER JOIN SQLUser.tOrders o      ON o.ID = ot.rOrders
                 periode=periode,
                 skipped=skipped,
             )
+        self._log.info(
+            "Aggregated period counts",
+            periode=periode,
+            rows=len(rows),
+            distinct_instruments=len({r.instrument_id for r in rows}),
+        )
         return rows
 
     def explain_period_query(self, periode: str) -> ExplainResult:
         """Run read-only ``EXPLAIN SELECT ...`` on the first chunk or fallback to a 1-day probe."""
         self._ensure_catalogs()
+        instruments = self._settings.parsed_instrument_ids()
         start_date, end_date = parse_period(periode)
         windows = split_date_range(start_date, end_date, self._settings.recap_chunk_days)
         chunk_start, chunk_end = windows[0]
         sql_version_ids = (
             sorted(self._version_to_test)
-            if self._version_to_test and len(self._version_to_test) <= _MAX_INLINE_VERSION_IDS
+            if (instruments and self._version_to_test and len(self._version_to_test) <= _MAX_INLINE_VERSION_IDS)
             else None
         )
         sql_template, params = self.build_window_query(

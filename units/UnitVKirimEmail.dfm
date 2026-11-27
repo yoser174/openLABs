@@ -462,10 +462,10 @@ object UniVKirimEmail: TUniVKirimEmail
       
         'select cast(order_header.tanggal as date) tanggal,order_header.' +
         'nomor,'
-      'pasien.noreg,concat(prefix.nama,'#39' '#39',pasien.nama) nama_pasien,'
+      'pasien.noreg,concat(prefix.nama,'#39' '#39',pasien.nama)::varchar(255) nama_pasien,'
       'order_pengiriman_hasil.data email,'
       'case when result_header.id is null then '#39'Dlm.Pengerjaan'#39
-      'else result_header.ORDER_STATUS end as res_status,'
+      'else result_header.ORDER_STATUS end::varchar(50) as res_status,'
       'order_pengiriman_hasil.metode'
       'from'
       'order_pengiriman_hasil '

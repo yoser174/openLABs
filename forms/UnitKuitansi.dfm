@@ -136,10 +136,10 @@
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'select pb.id id,to_char(pb.tanggal, ''DD-MM-YYYY'') as tgl_bayar,' +
-        ' to_char(h.tanggal, ''DD-MM-YYYY'') as tgl_periksa, h.nomor,'
+        'select pb.id id,to_char(pb.tanggal, ''DD-MM-YYYY'')::varchar(10) as tgl_bayar,' +
+        ' to_char(h.tanggal, ''DD-MM-YYYY'')::varchar(10) as tgl_periksa, h.nomor,'
       
-        'jumlah as jumlah, concat( pf.nama, '#39' '#39' , p.nama ) as nama,pb.nom' +
+        'jumlah as jumlah, concat( pf.nama, '#39' '#39' , p.nama )::varchar(255) as nama,pb.nom' +
         'or kuitansi,pb.tagihan,'
       'p.catatan catatan_pasien'
       'From order_header h'

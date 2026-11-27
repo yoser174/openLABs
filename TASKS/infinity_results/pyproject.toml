@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "infinity-results"
+version = "0.1.0"
+description = "High-performance strictly read-only Roche Cobas Infinity to OpenLab PostgreSQL results bridge"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyodbc>=5.1",
+    "sqlalchemy>=2.0",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+infinity-results = "infinity_results.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/infinity_results"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -551,9 +551,9 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
       end
       object pnlInfEditor: TUniContainerPanel
         Left = 0
-        Top = 516
+        Top = 484
         Width = 1152
-        Height = 90
+        Height = 122
         Hint = ''
         ParentColor = False
         Align = alBottom
@@ -654,38 +654,76 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
           Top = 44
           Width = 62
           Height = 24
-          Hint = ''
+          Hint = 'Konsumsi reagen per eksekusi (0 untuk tes kalkulasi)'
           Text = '1'
           TabOrder = 10
         end
+        object lblInfUnitCost: TUniLabel
+          Left = 12
+          Top = 84
+          Width = 100
+          Height = 15
+          Hint = ''
+          Caption = 'Tarif CPRR (Rp):'
+          TabOrder = 11
+        end
+        object edInfUnitCost: TUniEdit
+          Left = 150
+          Top = 80
+          Width = 160
+          Height = 24
+          Hint = 'Harga CPRR per reportable result (untuk estimasi biaya tagihan)'
+          Text = '0'
+          TabOrder = 12
+        end
+        object cbInfCalculated: TUniCheckBox
+          Left = 324
+          Top = 83
+          Width = 190
+          Height = 17
+          Hint = 'Centang jika hasil merupakan kalkulasi LIS (eGFR, Globulin, HIL) tanpa reagen'
+          Caption = 'Tes Kalkulasi / Non-Reagen'
+          TabOrder = 13
+          OnClick = cbInfCalculatedClick
+        end
+        object cbInfBillable: TUniCheckBox
+          Left = 524
+          Top = 83
+          Width = 140
+          Height = 17
+          Hint = 'Centang jika test ini ditagihkan dalam skema CPRR'
+          Checked = True
+          Caption = 'Ditagihkan CPRR'
+          TabOrder = 14
+        end
         object btnInfNew: TUniButton
           Left = 804
-          Top = 42
+          Top = 78
           Width = 78
           Height = 28
           Hint = ''
           Caption = 'Baru'
-          TabOrder = 11
+          TabOrder = 15
           OnClick = btnInfNewClick
         end
         object btnInfSave: TUniButton
           Left = 890
-          Top = 42
+          Top = 78
           Width = 105
           Height = 28
           Hint = ''
           Caption = 'Simpan'
-          TabOrder = 12
+          TabOrder = 16
           OnClick = btnInfSaveClick
         end
         object btnInfDelete: TUniButton
           Left = 1003
-          Top = 42
+          Top = 78
           Width = 95
           Height = 28
           Hint = ''
           Caption = 'Hapus'
-          TabOrder = 13
+          TabOrder = 17
           OnClick = btnInfDeleteClick
         end
       end
@@ -693,7 +731,7 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
         Left = 0
         Top = 44
         Width = 1152
-        Height = 472
+        Height = 440
         Hint = ''
         DataSource = dsInfMaster
         Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
@@ -728,7 +766,24 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
           item
             FieldName = 'reagent_per_test'
             Title.Caption = 'Qty/Test'
-            Width = 75
+            Width = 70
+          end
+          item
+            FieldName = 'unit_cost'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Tarif CPRR (Rp)'
+            Width = 105
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'is_calculated'
+            Title.Caption = 'Kalkulasi'
+            Width = 68
+          end
+          item
+            FieldName = 'is_billable'
+            Title.Caption = 'Billable'
+            Width = 62
           end
           item
             FieldName = 'mapped_cnt'
