@@ -50,3 +50,10 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# Legacy task scripts (embedded DB credentials / runtime state) & QZ signing key
+TASKS/HL7_ORDER/
+TASKS/HASIL_SIMRS/
+TASKS/InfinityResults/
+TASKS/Tmp/
+files/qz-tray-cert.js
