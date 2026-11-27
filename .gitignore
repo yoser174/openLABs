@@ -1,13 +1,52 @@
+# Delphi IDE & Compiler Outputs
 __history/
 __recovery/
-__pycache__/
+*.dproj.local
+*.identcache
+*.stat
+*.dsk
+*.tvsconfig
+*.dcu
+*.rsm
+*.map
+*.~*
+*.bak
+lib/
+Win32/
+Win64/
+libmysql.dll
+
+# Database scratch / docs
 db/*
 !db/migrations/
 !db/tests/
 !db/audit/
 !db/tools/
 docs/
-lib/
-Win32/
-Win64/
-libmysql.dll
+
+# Local Secrets & Config
+.env
+.env.local
+.env.*.local
+!.env.example
+OpenLab.ini
+
+# Logs, Temp & Scratch Artifacts
+logs/
+*.log
+*.log.*
+*.tmp.sql
+*.tmp.json
+tmpedge-ol/
+graphify-out/
+
+# Python / PyInstaller Artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/

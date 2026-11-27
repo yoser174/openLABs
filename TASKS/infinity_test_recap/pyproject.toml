@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "infinity-test-recap"
+version = "0.1.0"
+description = "Nightly read-only Cobas Infinity test-count recap per period into OpenLab PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyodbc>=5.1",
+    "sqlalchemy>=2.0",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+infinity-test-recap = "infinity_test_recap.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/infinity_test_recap"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

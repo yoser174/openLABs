@@ -473,6 +473,26 @@
             <FormType>dfm</FormType>
             <DesignClass>TUniFrame</DesignClass>
         </DCCReference>
+        <DCCReference Include="units\UnitMapTindakanInfinity.pas">
+            <Form>UniMapTindakanInfinity</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TUniFrame</DesignClass>
+        </DCCReference>
+        <DCCReference Include="units\UnitRepCprrInfinity.pas">
+            <Form>UniRepCprrInfinity</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TUniFrame</DesignClass>
+        </DCCReference>
+        <DCCReference Include="units\UnitAdmInstrumentGroup.pas">
+            <Form>UniAdmInstrumentGroup</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TUniFrame</DesignClass>
+        </DCCReference>
+        <DCCReference Include="units\UnitAdmInstrument.pas">
+            <Form>UniAdmInstrument</Form>
+            <FormType>dfm</FormType>
+            <DesignClass>TUniFrame</DesignClass>
+        </DCCReference>
         <DCCReference Include="forms\UnitNilaiNormal.pas">
             <Form>frmNilaiNormal</Form>
             <FormType>dfm</FormType>
