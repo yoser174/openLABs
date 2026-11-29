@@ -85,6 +85,8 @@ uses
   UnitSampleReceive in 'units\UnitSampleReceive.pas' {uniSampleReceive: TUniFrame},
   UnitMapTindakanInfinity in 'units\UnitMapTindakanInfinity.pas' {UniMapTindakanInfinity: TUniFrame},
   UnitRepCprrInfinity in 'units\UnitRepCprrInfinity.pas' {UniRepCprrInfinity: TUniFrame},
+  UnitRepKinerjaDokter in 'units\UnitRepKinerjaDokter.pas' {UniRepKinerjaDokter: TUniFrame},
+  UnitRepTarikanDataBulanan in 'units\UnitRepTarikanDataBulanan.pas' {UniRepTarikanDataBulanan: TUniFrame},
   UnitAdmInstrumentGroup in 'units\UnitAdmInstrumentGroup.pas' {UniAdmInstrumentGroup: TUniFrame},
   UnitAdmInstrument in 'units\UnitAdmInstrument.pas' {UniAdmInstrument: TUniFrame},
   UnitNilaiNormal in 'forms\UnitNilaiNormal.pas' {frmNilaiNormal: TUniForm},

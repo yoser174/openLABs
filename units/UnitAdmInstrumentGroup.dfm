@@ -114,9 +114,9 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
     end
     object pnlEditor: TUniContainerPanel
       Left = 0
-      Top = 482
+      Top = 414
       Width = 620
-      Height = 152
+      Height = 220
       Hint = ''
       ParentColor = False
       Color = 15922682
@@ -258,24 +258,120 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
         Text = '15.00'
         TabOrder = 14
       end
+      object lblMinVolume: TUniLabel
+        Left = 368
+        Top = 82
+        Width = 74
+        Height = 15
+        Hint = ''
+        Caption = 'Vol Min/Bln:'
+        TabOrder = 15
+      end
+      object edMinVolume: TUniEdit
+        Left = 446
+        Top = 78
+        Width = 68
+        Height = 24
+        Hint = 'Komitmen volume tes minimum per bulan sesuai kontrak (0 = tanpa minimum)'
+        Text = '0'
+        TabOrder = 16
+      end
+      object lblPpnMode: TUniLabel
+        Left = 12
+        Top = 114
+        Width = 72
+        Height = 15
+        Hint = ''
+        Caption = 'Skema PPN:'
+        TabOrder = 17
+      end
+      object cbPpnMode: TUniComboBox
+        Left = 92
+        Top = 110
+        Width = 148
+        Height = 24
+        Hint = 'Perlakuan PPN pada nilai estimasi tagihan BAR'
+        Style = csDropDownList
+        Text = ''
+        Items.Strings = (
+          'EXCLUDE_PPN'
+          'INCLUDE_PPN'
+          'EXEMPT_PPN')
+        ItemIndex = 0
+        TabOrder = 18
+      end
+      object lblPpnPct: TUniLabel
+        Left = 250
+        Top = 114
+        Width = 44
+        Height = 15
+        Hint = ''
+        Caption = 'PPN %:'
+        TabOrder = 19
+      end
+      object edPpnPct: TUniEdit
+        Left = 298
+        Top = 110
+        Width = 58
+        Height = 24
+        Hint = 'Persentase PPN (default 11.00%)'
+        Text = '11.00'
+        TabOrder = 20
+      end
+      object lblContractNo: TUniLabel
+        Left = 12
+        Top = 146
+        Width = 74
+        Height = 15
+        Hint = ''
+        Caption = 'No. PKS/KSO:'
+        TabOrder = 21
+      end
+      object edContractNo: TUniEdit
+        Left = 92
+        Top = 142
+        Width = 215
+        Height = 24
+        Hint = 'Nomor Perjanjian Kerja Sama (PKS) untuk dicetak pada BAR'
+        Text = ''
+        TabOrder = 22
+      end
+      object lblContractPeriod: TUniLabel
+        Left = 316
+        Top = 146
+        Width = 74
+        Height = 15
+        Hint = ''
+        Caption = 'Masa Berlaku:'
+        TabOrder = 23
+      end
+      object edContractPeriod: TUniEdit
+        Left = 394
+        Top = 142
+        Width = 216
+        Height = 24
+        Hint = 'Periode masa berlaku PKS/Kontrak KSO'
+        Text = ''
+        TabOrder = 24
+      end
       object btnSave: TUniButton
         Left = 92
-        Top = 114
-        Width = 120
+        Top = 178
+        Width = 128
         Height = 28
         Hint = ''
         Caption = 'Simpan Group'
-        TabOrder = 15
+        TabOrder = 25
         OnClick = btnSaveClick
       end
       object btnDelete: TUniButton
-        Left = 220
-        Top = 114
-        Width = 110
+        Left = 228
+        Top = 178
+        Width = 118
         Height = 28
         Hint = ''
         Caption = 'Hapus Group'
-        TabOrder = 16
+        TabOrder = 26
         OnClick = btnDeleteClick
       end
     end
@@ -283,7 +379,7 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
       Left = 0
       Top = 44
       Width = 620
-      Height = 438
+      Height = 370
       Hint = ''
       DataSource = dsGroup
       Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
@@ -329,6 +425,16 @@ object UniAdmInstrumentGroup: TUniAdmInstrumentGroup
           FieldName = 'qc_overhead_warn_pct'
           Title.Caption = 'QC %'
           Width = 54
+        end
+        item
+          FieldName = 'monthly_min_volume'
+          Title.Caption = 'Min Vol'
+          Width = 62
+        end
+        item
+          FieldName = 'contract_no'
+          Title.Caption = 'No. PKS'
+          Width = 110
         end
         item
           FieldName = 'sort_order'

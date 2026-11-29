@@ -46,10 +46,13 @@ type
     lblAuditScope: TUniLabel;
     cbAuditScope: TUniComboBox;
     btnMarkVendorFault: TUniButton;
+    btnMarkAutoDilution: TUniButton;
     btnMarkCitoBillable: TUniButton;
     btnMarkExclude: TUniButton;
     btnClearAdj: TUniButton;
     grdAudit: TUniDBGrid;
+    tsAuditLog: TUniTabSheet;
+    grdAuditLog: TUniDBGrid;
     tsPdf: TUniTabSheet;
     urlPdf: TUniURLFrame;
     QMeta: TFDQuery;
@@ -62,6 +65,12 @@ type
     dsDetail: TDataSource;
     QAudit: TFDQuery;
     dsAudit: TDataSource;
+    tsQcCal: TUniTabSheet;
+    grdQcCal: TUniDBGrid;
+    QQcCal: TFDQuery;
+    dsQcCal: TDataSource;
+    QAuditLog: TFDQuery;
+    dsAuditLog: TDataSource;
     QExec: TFDQuery;
     procedure UniFrameCreate(Sender: TObject);
     procedure UniFrameDestroy(Sender: TObject);
@@ -78,6 +87,7 @@ type
     procedure pcMainChange(Sender: TObject);
     procedure cbAuditScopeChange(Sender: TObject);
     procedure btnMarkVendorFaultClick(Sender: TObject);
+    procedure btnMarkAutoDilutionClick(Sender: TObject);
     procedure btnMarkCitoBillableClick(Sender: TObject);
     procedure btnMarkExcludeClick(Sender: TObject);
     procedure btnClearAdjClick(Sender: TObject);
@@ -90,10 +100,14 @@ type
     FReagentLoaded: Boolean;
     FDetailLoaded: Boolean;
     FAuditLoaded: Boolean;
+    FQcCalLoaded: Boolean;
+    FAuditLogLoaded: Boolean;
     FFilterDirty: Boolean;
     FCurrentLockStatus: string;
     FCurrentBarNo: string;
     function CurrentActor: string;
+    function CanModifyCprr: Boolean;
+    function CanUnlockBar: Boolean;
     function SelectedPeriode: string;
     function SelectedGroupFilter: string;
     function SelectedInstrumentFilter: string;
@@ -110,11 +124,15 @@ type
     procedure LoadReagentTab;
     procedure LoadDetailTab;
     procedure LoadAuditTab;
+    procedure LoadQcCalTab;
+    procedure LoadAuditLogTab;
     procedure LoadActiveReportData(AShowProgress: Boolean = False);
     procedure RenderKpiCards;
-    procedure ApplyOrderAdjustment(const AAdjType, AReason: string);
-    procedure LockPeriodCallback(Sender: TComponent; Res: Integer);
-    procedure UnlockPeriodCallback(Sender: TComponent; Res: Integer);
+    procedure ApplyOrderAdjustment(const AAdjType, AReason: string; const ATicketRef: string = '');
+    procedure VendorFaultTicketCallback(Sender: TComponent; AResult: Integer; AText: string);
+    procedure AutoDilutionNoteCallback(Sender: TComponent; AResult: Integer; AText: string);
+    procedure LockPeriodPromptCallback(Sender: TComponent; AResult: Integer; AText: string);
+    procedure UnlockPeriodPromptCallback(Sender: TComponent; AResult: Integer; AText: string);
   public
     { Public declarations }
   end;
@@ -124,8 +142,8 @@ implementation
 {$R *.dfm}
 
 uses
-  MainModule, ServerModule, uniGUIApplication, UnitOpenLabsBrand,
-  UnitReportJasper;
+  MainModule, ServerModule, uniGUIApplication, uniGUIDialogs, UnitOpenLabsBrand,
+  UnitReportJasper, UnitDbConfig;
 
 function HtmlEsc(const S: string): string;
 begin
@@ -173,7 +191,17 @@ begin
   QReagent.Connection := UniMainModule.FDConnection1;
   QDetail.Connection := UniMainModule.FDConnection1;
   QAudit.Connection := UniMainModule.FDConnection1;
+  QQcCal.Connection := UniMainModule.FDConnection1;
+  QAuditLog.Connection := UniMainModule.FDConnection1;
   QExec.Connection := UniMainModule.FDConnection1;
+
+  // Grids memakai paging di browser (PageSize = 50), sehingga server perlu fetch penuh
+  // agar RecordCount pada judul tab, Locate, dan Export CSV tetap akurat.
+  QReagent.FetchOptions.Mode := fmAll;
+  QDetail.FetchOptions.Mode := fmAll;
+  QAudit.FetchOptions.Mode := fmAll;
+  QQcCal.FetchOptions.Mode := fmAll;
+  QAuditLog.FetchOptions.Mode := fmAll;
 
   btnTampilkan.ClientEvents.UniEvents.Values['beforeInit'] :=
     'function beforeInit(sender, config){ config.cls = (config.cls ? config.cls + " " : "") + "ol-btn-primary"; }';
@@ -197,13 +225,49 @@ end;
 
 procedure TUniRepCprrInfinity.UniFrameReady(Sender: TObject);
 begin
-  FIsLoading := True;
+  if FIsBusy then
+    Exit;
+  FIsBusy := True;
+  SetActionButtonsEnabled(False);
   try
-    LoadFilterLists;
+    try
+      DbLog('CPRR ready: start');
+      FIsLoading := True;
+      try
+        LoadFilterLists;
+      finally
+        FIsLoading := False;
+      end;
+      DbLog('CPRR ready: filters loaded');
+      // Jalur ready berjalan di dalam pembuatan frame (OpenMenuNode) yang sudah
+      // memegang mask/Synchronize; memanggil mask/Synchronize lagi di sini memicu
+      // "ProcessEventQueue(): Worker is not assigned".
+      LoadActiveReportData(False);
+      DbLog('CPRR ready: done');
+    except
+      on E: Exception do
+      begin
+        DbLog('CPRR load error: ' + E.ClassName + ': ' + E.Message);
+        UniSession.AddJS('Ext.Msg.alert("Laporan CPRR", "' +
+          JsToastEsc('Gagal memuat Laporan CPRR Infinity: ' + E.Message) + '");');
+      end;
+    end;
   finally
-    FIsLoading := False;
+    SetActionButtonsEnabled(True);
+    FIsBusy := False;
   end;
-  LoadActiveReportData(False);
+end;
+
+function TUniRepCprrInfinity.CanModifyCprr: Boolean;
+begin
+  // Profile 0 (Viewer) dan 3 (Viewer - ALL) hanya read-only (Segregation of Duties)
+  Result := not (UniMainModule.UserProfileIdInt in [0, 3]);
+end;
+
+function TUniRepCprrInfinity.CanUnlockBar: Boolean;
+begin
+  // Hanya Admin (profile 2) yang berwenang membuka kunci BAR
+  Result := UniMainModule.UserProfileIdInt = 2;
 end;
 
 procedure TUniRepCprrInfinity.SetActionButtonsEnabled(AEnabled: Boolean);
@@ -213,7 +277,10 @@ begin
   btnPdf.Enabled := AEnabled;
   btnExcel.Enabled := AEnabled;
   btnCsv.Enabled := AEnabled;
-  btnLockPeriod.Enabled := AEnabled;
+  if AEnabled then
+    UpdateLockButtonState
+  else
+    btnLockPeriod.Enabled := False;
 end;
 
 procedure TUniRepCprrInfinity.ResetTabCaptions;
@@ -222,29 +289,35 @@ begin
   tsReagent.Caption := 'Ringkasan per Reagen (CPRR)';
   tsDetail.Caption := 'Perbandingan SIMRS vs Infinity';
   tsAudit.Caption := 'Audit Selisih, Rerun & Penyesuaian';
+  tsQcCal.Caption := 'QC, Kalibrasi & Botol Reagen';
+  tsAuditLog.Caption := 'Log Audit CPRR (BPK/SPI)';
 end;
 
 procedure TUniRepCprrInfinity.UpdateLockButtonState;
 var
-  IsLocked: Boolean;
+  IsLocked, CanEdit: Boolean;
 begin
   IsLocked := SameText(FCurrentLockStatus, 'LOCKED');
   if IsLocked then
   begin
     btnLockPeriod.Caption := 'Buka Kunci BAR';
     btnLockPeriod.IconCls := 'x-fas fa-lock-open';
-    btnLockPeriod.Hint := 'Periode terkunci (' + FCurrentBarNo + '). Klik untuk membuka kunci revisi.';
+    btnLockPeriod.Hint := 'Periode terkunci (' + FCurrentBarNo + '). Hanya Admin yang dapat membuka kunci revisi.';
+    btnLockPeriod.Enabled := CanUnlockBar and (not FIsBusy);
   end
   else
   begin
     btnLockPeriod.Caption := 'Kunci Periode (BAR)';
     btnLockPeriod.IconCls := 'x-fas fa-lock';
     btnLockPeriod.Hint := 'Kunci snapshot periode ini sebagai Berita Acara Rekonsiliasi (BAR).';
+    btnLockPeriod.Enabled := CanModifyCprr and (not FIsBusy);
   end;
-  btnMarkVendorFault.Enabled := not IsLocked;
-  btnMarkCitoBillable.Enabled := not IsLocked;
-  btnMarkExclude.Enabled := not IsLocked;
-  btnClearAdj.Enabled := not IsLocked;
+  CanEdit := (not IsLocked) and CanModifyCprr;
+  btnMarkVendorFault.Enabled := CanEdit;
+  btnMarkAutoDilution.Enabled := CanEdit;
+  btnMarkCitoBillable.Enabled := CanEdit;
+  btnMarkExclude.Enabled := CanEdit;
+  btnClearAdj.Enabled := CanEdit;
 end;
 
 procedure TUniRepCprrInfinity.UpdateScopeStatus(AElapsedMs: Int64);
@@ -320,6 +393,9 @@ begin
     6: Result := 'NON_BILLABLE_CALC';
     7: Result := 'UNVALIDATED_NO_RESULT';
     8: Result := 'DUPLICATE_PREV_PERIOD';
+    9: Result := 'MANUAL_NO_INSTRUMENT';
+    10: Result := 'PANEL_INCLUDED';
+    11: Result := 'UNREGISTERED_NO_PATIENT';
   else
     Result := '';
   end;
@@ -336,7 +412,7 @@ begin
     cbPeriode.Items.Clear;
     QMeta.Close;
     QMeta.SQL.Text :=
-      'SELECT DISTINCT periode FROM lis.infinity_test_recap ORDER BY periode DESC';
+      'SELECT periode FROM lis.fn_cprr_period_options()';
     QMeta.Open;
     while not QMeta.Eof do
     begin
@@ -436,34 +512,9 @@ begin
 
     QMeta.Close;
     QMeta.SQL.Text :=
-      'SELECT inst_id::varchar(100) AS inst_id, ' +
-      'COALESCE(NULLIF(BTRIM(inst_name), ''''), inst_id)::varchar(150) AS inst_name ' +
-      'FROM (' +
-      '  SELECT im.instrument_id AS inst_id, MAX(im.instrument_name) AS inst_name ' +
-      '  FROM lis.infinity_instrument_master im ' +
-      '  LEFT JOIN lis.infinity_instrument_group g ON g.id = im.group_id ' +
-      '  WHERE im.is_active = true ' +
-      '    AND (:grp = '''' ' +
-      '      OR (:grp = ''__UNGROUPED__'' AND im.group_id IS NULL) ' +
-      '      OR UPPER(BTRIM(COALESCE(g.group_code, ''''))) = UPPER(BTRIM(:grp)) ' +
-      '      OR EXISTS (' +
-      '        SELECT 1 FROM lis.infinity_workunit_master wu ' +
-      '        JOIN lis.infinity_instrument_group gw ON gw.id = wu.group_id ' +
-      '        WHERE wu.instrument_id = im.instrument_id ' +
-      '          AND wu.is_active = true ' +
-      '          AND UPPER(BTRIM(gw.group_code)) = UPPER(BTRIM(:grp))' +
-      '      )) ' +
-      '  GROUP BY im.instrument_id ' +
-      '  UNION ' +
-      '  SELECT r.instrument_id AS inst_id, MAX(r.instrument_name) AS inst_name ' +
-      '  FROM lis.infinity_test_recap r ' +
-      '  WHERE (:grp = '''' OR :grp = ''__UNGROUPED__'') ' +
-      '    AND NULLIF(BTRIM(r.instrument_id), '''') IS NOT NULL ' +
-      '    AND NOT EXISTS (' +
-      '      SELECT 1 FROM lis.infinity_instrument_master m WHERE m.instrument_id = r.instrument_id' +
-      '    ) ' +
-      '  GROUP BY r.instrument_id' +
-      ') s ' +
+      'SELECT s.inst_id::varchar(100) AS inst_id, ' +
+      'COALESCE(NULLIF(BTRIM(s.inst_name), ''''), s.inst_id)::varchar(150) AS inst_name ' +
+      'FROM lis.fn_cprr_instrument_options(:grp) s ' +
       'ORDER BY 2 ASC';
     QMeta.ParamByName('grp').AsString := GrpCode;
     QMeta.Open;
@@ -523,10 +574,13 @@ end;
 
 procedure TUniRepCprrInfinity.RenderKpiCards;
 var
-  PeriodLbl, RerunBorder, RerunValColor, ExcessBorder, ExcessValColor, LockBadge, CostHtml: string;
+  PeriodLbl, RerunBorder, RerunValColor, ExcessBorder, ExcessValColor, LockBadge, CostHtml, PksInfo, QcWarnHtml: string;
   SimrsOrders, SimrsMapped, Reportable, TotalRuns, RerunCnt, MatchedCnt, UnmatchedCnt: Int64;
   VendorFault, ChargeableRerun, FreeQuota, ExcessRerun, TotalBillable, QcCalRuns, ExcludedRuns: Int64;
-  RerunPct, RerunThr, MatchedPct, QcOverheadPct, EstTotalCost: Double;
+  QcRuns, CalRuns, BottlesLoaded, BottlesDiscarded, MinVol, MinVolShortfall: Int64;
+  RerunPct, RerunThr, MatchedPct, QcOverheadPct, QcWarnPct, EstTotalCost, EstGrandTotal: Double;
+  ContractNo, PpnMode, SnapBadge: string;
+  IsFromSnapshot: Boolean;
 begin
   if (not QKpi.Active) or QKpi.IsEmpty then
   begin
@@ -554,8 +608,19 @@ begin
   ExcessRerun := QKpi.FieldByName('billable_excess_rerun').AsLargeInt;
   TotalBillable := QKpi.FieldByName('total_billable_tests').AsLargeInt;
   EstTotalCost := QKpi.FieldByName('est_total_billable_cost').AsFloat;
+  EstGrandTotal := QKpi.FieldByName('est_grand_total_cost').AsFloat;
   QcCalRuns := QKpi.FieldByName('qc_cal_runs').AsLargeInt;
+  QcRuns := QKpi.FieldByName('qc_runs').AsLargeInt;
+  CalRuns := QKpi.FieldByName('cal_runs').AsLargeInt;
+  BottlesLoaded := QKpi.FieldByName('bottles_loaded').AsLargeInt;
+  BottlesDiscarded := QKpi.FieldByName('bottles_discarded').AsLargeInt;
   QcOverheadPct := QKpi.FieldByName('qc_cal_overhead_pct').AsFloat;
+  QcWarnPct := QKpi.FieldByName('qc_overhead_warn_pct').AsFloat;
+  MinVol := QKpi.FieldByName('monthly_min_volume').AsLargeInt;
+  MinVolShortfall := QKpi.FieldByName('min_volume_shortfall').AsLargeInt;
+  ContractNo := Trim(QKpi.FieldByName('contract_no').AsString);
+  PpnMode := Trim(QKpi.FieldByName('ppn_mode').AsString);
+  IsFromSnapshot := QKpi.FieldByName('is_from_snapshot').AsBoolean;
   ExcludedRuns := QKpi.FieldByName('non_billable_excluded_runs').AsLargeInt;
   MatchedCnt := QKpi.FieldByName('matched_tests').AsLargeInt;
   UnmatchedCnt := QKpi.FieldByName('unmatched_tests').AsLargeInt;
@@ -575,7 +640,7 @@ begin
     RerunValColor := OL_DARK_INK_HEX;
   end;
 
-  if ExcessRerun > 0 then
+  if (ExcessRerun > 0) or (MinVolShortfall > 0) then
   begin
     ExcessBorder := OL_ACCENT_HEX;
     ExcessValColor := OL_ACCENT_HEX;
@@ -593,10 +658,32 @@ begin
   else
     LockBadge := '<span style="display:inline-block;padding:1px 6px;border-radius:3px;background:#E8EEF6;color:#2B3958;font-weight:700;font-size:10px;">TERBUKA</span>';
 
-  if EstTotalCost > 0 then
+  if IsFromSnapshot then
+    SnapBadge := ' <span style="font-size:9.5px;color:#1E7E34;font-weight:600;">[FROZEN]</span>'
+  else
+    SnapBadge := '';
+
+  if EstGrandTotal > 0 then
+    CostHtml := 'Grand (+PPN ' + HtmlEsc(PpnMode) + '): <b>Rp ' + FormatFloat('#,##0', EstGrandTotal) + '</b>'
+  else if EstTotalCost > 0 then
     CostHtml := 'Est. Tagihan: <b>Rp ' + FormatFloat('#,##0', EstTotalCost) + '</b>'
   else
     CostHtml := 'Excess &gt; ' + FormatFloat('0.##', RerunThr) + '%: <b>' + FormatFloat('#,##0', ExcessRerun) + ' tes</b>';
+
+  if MinVolShortfall > 0 then
+    CostHtml := CostHtml + ' <span style="color:' + OL_ACCENT_HEX + ';">| Shortfall MinVol: <b>' + FormatFloat('#,##0', MinVolShortfall) + '</b></span>'
+  else if MinVol > 0 then
+    CostHtml := CostHtml + ' | MinVol OK (' + FormatFloat('#,##0', MinVol) + ')';
+
+  if (QcWarnPct > 0) and (QcOverheadPct > QcWarnPct) then
+    QcWarnHtml := '<span style="color:' + OL_ACCENT_HEX + ';font-weight:700;">' + FormatFloat('0.00', QcOverheadPct) + '% (&gt;' + FormatFloat('0.##', QcWarnPct) + '%)</span>'
+  else
+    QcWarnHtml := FormatFloat('0.00', QcOverheadPct) + '%';
+
+  if ContractNo <> '' then
+    PksInfo := ' | PKS: <b>' + HtmlEsc(ContractNo) + '</b>'
+  else
+    PksInfo := '';
 
   htmlKpi.HTML.Text :=
     '<div style="display:flex;gap:10px;padding:10px 14px;background:' + OL_PAGE_BG_HEX +
@@ -607,7 +694,7 @@ begin
     '<div style="font-size:10.5px;color:#5A6B7B;text-transform:uppercase;letter-spacing:0.3px;">Order SIMRS (' + HtmlEsc(PeriodLbl) + ')</div>' +
     '<div style="font-size:19px;font-weight:700;color:' + OL_DARK_INK_HEX + ';margin-top:2px;font-variant-numeric:tabular-nums;">' + FormatFloat('#,##0', SimrsOrders) + '</div>' +
     '<div style="font-size:10.5px;color:#5A6B7B;margin-top:3px;">Ter-map Infinity: <b>' + FormatFloat('#,##0', SimrsMapped) + '</b></div>' +
-    '<div style="font-size:10px;color:#64748B;margin-top:1px;">Exclude batal/rujuk keluar aktif</div>' +
+    '<div style="font-size:10px;color:#64748B;margin-top:1px;">Carryover &amp; exclude batal aktif</div>' +
     '</div>' +
 
     '<div style="flex:1;background:#FFFFFF;border:1px solid ' + OL_CARD_BORDER_HEX +
@@ -615,7 +702,7 @@ begin
     '<div style="font-size:10.5px;color:#5A6B7B;text-transform:uppercase;letter-spacing:0.3px;">Reportable Billable</div>' +
     '<div style="font-size:19px;font-weight:700;color:' + OL_DARK_INK_HEX + ';margin-top:2px;font-variant-numeric:tabular-nums;">' + FormatFloat('#,##0', Reportable) + '</div>' +
     '<div style="font-size:10.5px;color:#5A6B7B;margin-top:3px;">Runs pasien: <b>' + FormatFloat('#,##0', TotalRuns) + '</b></div>' +
-    '<div style="font-size:10px;color:#64748B;margin-top:1px;">Calc/Unval/Dup dikecualikan: <b>' + FormatFloat('#,##0', ExcludedRuns) + '</b></div>' +
+    '<div style="font-size:10px;color:#64748B;margin-top:1px;">Calc/Panel/Manual-NonAlat excl: <b>' + FormatFloat('#,##0', ExcludedRuns) + '</b></div>' +
     '</div>' +
 
     '<div style="flex:1;background:#FFFFFF;border:1px solid ' + OL_CARD_BORDER_HEX +
@@ -624,7 +711,7 @@ begin
     '<div style="font-size:19px;font-weight:700;color:' + RerunValColor + ';margin-top:2px;font-variant-numeric:tabular-nums;">' +
     FormatFloat('#,##0', ChargeableRerun) + ' <span style="font-size:13.5px;">(' + FormatFloat('0.00', RerunPct) + '%)</span></div>' +
     '<div style="font-size:10.5px;color:#5A6B7B;margin-top:3px;">Total rerun: <b>' + FormatFloat('#,##0', RerunCnt) +
-    '</b> | Exempt vendor: <b>' + FormatFloat('#,##0', VendorFault) + '</b></div>' +
+    '</b> | Exempt: <b>' + FormatFloat('#,##0', VendorFault) + '</b></div>' +
     '<div style="font-size:10px;color:#64748B;margin-top:1px;">Kuota bebas (' + FormatFloat('0.##', RerunThr) + '%): <b>' + FormatFloat('#,##0', FreeQuota) + '</b></div>' +
     '</div>' +
 
@@ -634,8 +721,10 @@ begin
     '<div style="font-size:19px;font-weight:700;color:' + ExcessValColor + ';margin-top:2px;font-variant-numeric:tabular-nums;">' +
     FormatFloat('#,##0', TotalBillable) + ' <span style="font-size:12px;font-weight:500;">(+' + FormatFloat('#,##0', ExcessRerun) + ' excess)</span></div>' +
     '<div style="font-size:10.5px;color:#5A6B7B;margin-top:3px;">' + CostHtml + '</div>' +
-    '<div style="font-size:10px;color:#64748B;margin-top:1px;">QC/Cal non-billable: <b>' + FormatFloat('#,##0', QcCalRuns) +
-    '</b> (' + FormatFloat('0.00', QcOverheadPct) + '%)</div>' +
+    '<div style="font-size:10px;color:#64748B;margin-top:1px;">QC: <b>' + FormatFloat('#,##0', QcRuns) +
+    '</b> | Kal: <b>' + FormatFloat('#,##0', CalRuns) +
+    '</b> (' + QcWarnHtml + ') | Botol: <b>' +
+    FormatFloat('#,##0', BottlesLoaded) + '/' + FormatFloat('#,##0', BottlesDiscarded) + '</b></div>' +
     '</div>' +
 
     '<div style="flex:1;background:#FFFFFF;border:1px solid ' + OL_CARD_BORDER_HEX +
@@ -644,10 +733,10 @@ begin
     '<span style="font-size:10.5px;color:#5A6B7B;text-transform:uppercase;letter-spacing:0.3px;">SIMRS &amp; Status BAR</span>' +
     LockBadge + '</div>' +
     '<div style="font-size:19px;font-weight:700;color:' + OL_PRIMARY_HEX + ';margin-top:2px;font-variant-numeric:tabular-nums;">' +
-    FormatFloat('0.00', MatchedPct) + '%</div>' +
+    FormatFloat('0.00', MatchedPct) + '%' + SnapBadge + '</div>' +
     '<div style="font-size:10.5px;color:#5A6B7B;margin-top:3px;">Cocok: <b>' + FormatFloat('#,##0', MatchedCnt) +
     '</b> | Selisih: <b>' + FormatFloat('#,##0', UnmatchedCnt) + '</b></div>' +
-    '<div style="font-size:10px;color:#64748B;margin-top:1px;">No BAR: <b>' + HtmlEsc(FCurrentBarNo) + '</b></div>' +
+    '<div style="font-size:10px;color:#64748B;margin-top:1px;">BAR: <b>' + HtmlEsc(FCurrentBarNo) + '</b>' + PksInfo + '</div>' +
     '</div>' +
 
     '</div>';
@@ -656,7 +745,7 @@ end;
 procedure TUniRepCprrInfinity.LoadKpi;
 begin
   QKpi.Close;
-  QKpi.SQL.Text := 'SELECT * FROM lis.fn_cprr_monthly_kpi(:p, :inst, :grp)';
+  QKpi.SQL.Text := 'SELECT * FROM lis.fn_cprr_monthly_kpi_effective(:p, :inst, :grp)';
   QKpi.ParamByName('p').AsString := SelectedPeriode;
   QKpi.ParamByName('inst').AsString := SelectedInstrumentFilter;
   QKpi.ParamByName('grp').AsString := SelectedGroupFilter;
@@ -675,10 +764,15 @@ begin
     'total_rerun_count, vendor_fault_rerun, chargeable_rerun, rerun_pct, ' +
     'free_rerun_quota, billable_excess_rerun, total_billable_tests, ' +
     'est_reportable_cost, est_excess_rerun_cost, est_total_billable_cost, ' +
-    'qc_cal_runs, qc_cal_overhead_pct, qc_overhead_warn_pct, ' +
+    'qc_cal_runs, qc_runs, cal_runs, bottles_loaded, bottles_discarded, ' +
+    'qc_cal_overhead_pct, qc_overhead_warn_pct, ' +
     'non_billable_excluded_runs, matched_pct, ' +
     'lock_status::varchar(20) AS lock_status, ' +
-    'bar_number::varchar(80) AS bar_number ' +
+    'bar_number::varchar(80) AS bar_number, ' +
+    'monthly_min_volume, min_volume_shortfall, qc_overhead_alert, ' +
+    'contract_no::varchar(80) AS contract_no, ' +
+    'ppn_mode::varchar(20) AS ppn_mode, ' +
+    'est_ppn_amount, est_grand_total_cost ' +
     'FROM lis.fn_cprr_monthly_by_group(:p)';
   QGroupBill.ParamByName('p').AsString := SelectedPeriode;
   QGroupBill.Open;
@@ -696,8 +790,9 @@ begin
     'reportable_tests, matched_tests, unmatched_tests, ' +
     'total_runs, reagent_used, rerun_count, rerun_pct, matched_pct, ' +
     'vendor_fault_rerun, chargeable_rerun, free_rerun_quota, ' +
-    'billable_excess_rerun, total_billable_tests, unit_cost, est_billable_cost, qc_cal_runs ' +
-    'FROM lis.fn_cprr_monthly_by_reagent(:p, :inst, :grp)';
+    'billable_excess_rerun, total_billable_tests, unit_cost, est_billable_cost, ' +
+    'qc_cal_runs, qc_runs, cal_runs, bottles_loaded, bottles_discarded ' +
+    'FROM lis.fn_cprr_monthly_by_reagent_effective(:p, :inst, :grp)';
   QReagent.ParamByName('p').AsString := SelectedPeriode;
   QReagent.ParamByName('inst').AsString := SelectedInstrumentFilter;
   QReagent.ParamByName('grp').AsString := SelectedGroupFilter;
@@ -725,13 +820,16 @@ begin
     '  WHEN ''NON_BILLABLE_CALC'' THEN ''Kalkulasi Non-Bill'' ' +
     '  WHEN ''UNVALIDATED_NO_RESULT'' THEN ''Belum Valid'' ' +
     '  WHEN ''DUPLICATE_PREV_PERIOD'' THEN ''Duplikat Bln Lalu'' ' +
+    '  WHEN ''MANUAL_NO_INSTRUMENT'' THEN ''Manual Tanpa Alat'' ' +
+    '  WHEN ''PANEL_INCLUDED'' THEN ''Paket (Included)'' ' +
+    '  WHEN ''UNREGISTERED_NO_PATIENT'' THEN ''Alat Tanpa Pasien'' ' +
     '  ELSE reconcile_status ' +
     'END::varchar(40) AS reconcile_status, ' +
     'simrs_order_cnt, reportable_tests, matched_tests, unmatched_tests, ' +
     'total_runs, reagent_used, rerun_count, rerun_pct, simrs_gap, ' +
     'vendor_fault_rerun, chargeable_rerun, billable_excess_rerun, ' +
     'total_billable_tests, is_calculated, unit_cost, est_billable_cost ' +
-    'FROM lis.fn_cprr_monthly_detail(:p, :reag, :st, :inst, :grp)';
+    'FROM lis.fn_cprr_monthly_detail_effective(:p, :reag, :st, :inst, :grp)';
   QDetail.ParamByName('p').AsString := SelectedPeriode;
   QDetail.ParamByName('reag').AsString := SelectedReagentFilter;
   QDetail.ParamByName('st').AsString := SelectedStatusFilter;
@@ -744,14 +842,16 @@ end;
 
 procedure TUniRepCprrInfinity.LoadAuditTab;
 var
-  ScopeCond: string;
+  ScopeCode: string;
 begin
   case cbAuditScope.ItemIndex of
-    1: ScopeCond := 'reconcile_status <> ''MATCHED'' AND is_billable_reportable = true';
-    2: ScopeCond := 'rerun_count > 0';
-    3: ScopeCond := 'is_billable_reportable = false';
+    1: ScopeCode := 'UNMATCHED_BILLABLE';
+    2: ScopeCode := 'RERUN_ONLY';
+    3: ScopeCode := 'NON_BILLABLE';
+    4: ScopeCode := 'UNREGISTERED_NO_PATIENT';
+    5: ScopeCode := 'UNVALIDATED_INST';
   else
-    ScopeCond := '(reconcile_status <> ''MATCHED'' OR rerun_count > 0 OR adjustment_type IS NOT NULL)';
+    ScopeCode := 'ALL';
   end;
 
   QAudit.Close;
@@ -766,11 +866,15 @@ begin
     '  WHEN ''NON_BILLABLE_CALC'' THEN ''Kalkulasi Non-Bill'' ' +
     '  WHEN ''UNVALIDATED_NO_RESULT'' THEN ''Belum Valid'' ' +
     '  WHEN ''DUPLICATE_PREV_PERIOD'' THEN ''Duplikat Bln Lalu'' ' +
+    '  WHEN ''MANUAL_NO_INSTRUMENT'' THEN ''Manual Tanpa Alat'' ' +
+    '  WHEN ''PANEL_INCLUDED'' THEN ''Paket (Included)'' ' +
+    '  WHEN ''UNREGISTERED_NO_PATIENT'' THEN ''Alat Tanpa Pasien'' ' +
     '  ELSE reconcile_status ' +
     'END::varchar(40) AS reconcile_status, ' +
     'CASE WHEN vendor_name <> ''-'' THEN (group_name || '' ('' || vendor_name || '')'') ' +
     '  ELSE group_name END::varchar(220) AS group_name, ' +
     'instrument_name::varchar(150) AS instrument_name, ' +
+    'COALESCE(NULLIF(BTRIM(module_id), ''''), ''-'')::varchar(60) AS module_id, ' +
     'COALESCE(ext_sample_id::text, ''-'')::varchar(80) AS ext_sample_id, ' +
     'r_order_tests::varchar(100) AS r_order_tests, ' +
     'r_tests::varchar(100) AS r_tests, ' +
@@ -778,25 +882,73 @@ begin
     'sample_class::varchar(20) AS sample_class, ' +
     'COALESCE(has_validated, true) AS has_validated, ' +
     'COALESCE(flag_codes, ''-'')::varchar(60) AS flag_codes, ' +
+    'dilution_runs, ' +
+    'COALESCE(NULLIF(BTRIM(reagent_lot), ''''), ''-'')::varchar(60) AS reagent_lot, ' +
     'jum, rerun_count, ' +
+    'COALESCE(NULLIF(BTRIM(order_origin), ''''), ''-'')::varchar(40) AS order_origin, ' +
+    'COALESCE(NULLIF(BTRIM(register_user), ''''), ''-'')::varchar(80) AS register_user, ' +
+    'COALESCE(NULLIF(BTRIM(rack_info), ''''), ''-'')::varchar(60) AS rack_info, ' +
     'COALESCE(adjustment_type, ''-'')::varchar(30) AS adjustment_type, ' +
-    'COALESCE(adjustment_reason, '''')::varchar(255) AS adjustment_reason ' +
-    'FROM lis.v_infinity_recap_reconcile ' +
-    'WHERE periode = :p AND ' + ScopeCond + ' ' +
-    '  AND (:inst = '''' ' +
-    '    OR (:inst = ''__MANUAL__'' AND COALESCE(instrument_id, '''') = '''') ' +
-    '    OR instrument_id = :inst) ' +
-    '  AND (:grp = '''' ' +
-    '    OR (:grp = ''__UNGROUPED__'' AND COALESCE(group_code, '''') = '''') ' +
-    '    OR UPPER(BTRIM(group_code)) = UPPER(BTRIM(:grp))) ' +
-    'ORDER BY (adjustment_type IS NOT NULL) DESC, rerun_count DESC, jum DESC, ext_sample_id ASC ' +
-    'LIMIT 1000';
+    'COALESCE(adjustment_reason, '''')::varchar(255) AS adjustment_reason, ' +
+    'COALESCE(ticket_ref, ''-'')::varchar(80) AS ticket_ref ' +
+    'FROM lis.fn_cprr_audit_rows(:p, :scope, :inst, :grp, 1000)';
   QAudit.ParamByName('p').AsString := SelectedPeriode;
+  QAudit.ParamByName('scope').AsString := ScopeCode;
   QAudit.ParamByName('inst').AsString := SelectedInstrumentFilter;
   QAudit.ParamByName('grp').AsString := SelectedGroupFilter;
   QAudit.Open;
   FAuditLoaded := True;
   tsAudit.Caption := Format('Audit Selisih, Rerun & Penyesuaian (%d)', [QAudit.RecordCount]);
+end;
+
+procedure TUniRepCprrInfinity.LoadQcCalTab;
+begin
+  QQcCal.Close;
+  QQcCal.SQL.Text :=
+    'SELECT ' +
+    'CASE WHEN vendor_name <> ''-'' THEN (group_name || '' ('' || vendor_name || '')'') ' +
+    '  ELSE group_name END::varchar(220) AS group_name, ' +
+    'instrument_name::varchar(150) AS instrument_name, ' +
+    'module_id::varchar(80) AS module_id, ' +
+    'r_tests::varchar(100) AS r_tests, ' +
+    'test_name::varchar(255) AS test_name, ' +
+    'reagent_name::varchar(255) AS reagent_name, ' +
+    'qc_runs, cal_runs, total_qc_cal_runs, manual_runs, alarm_runs, ' +
+    'control_names::varchar(255) AS control_names, ' +
+    'bottles_loaded, bottles_discarded, ' +
+    'lot_numbers::varchar(255) AS lot_numbers, ' +
+    'tests_per_bottle, patient_runs, est_bottle_capacity, reagent_yield_pct ' +
+    'FROM lis.fn_cprr_monthly_qc_cal_detail(:p, :inst, :grp)';
+  QQcCal.ParamByName('p').AsString := SelectedPeriode;
+  QQcCal.ParamByName('inst').AsString := SelectedInstrumentFilter;
+  QQcCal.ParamByName('grp').AsString := SelectedGroupFilter;
+  QQcCal.Open;
+  FQcCalLoaded := True;
+  tsQcCal.Caption := Format('QC, Kalibrasi & Botol (%d)', [QQcCal.RecordCount]);
+end;
+
+procedure TUniRepCprrInfinity.LoadAuditLogTab;
+begin
+  QAuditLog.Close;
+  QAuditLog.SQL.Text :=
+    'SELECT ' +
+    'TO_CHAR(event_time AT TIME ZONE ''Asia/Jakarta'', ''YYYY-MM-DD HH24:MI:SS'')::varchar(24) AS event_time, ' +
+    'action_type::varchar(40) AS action_type, ' +
+    'actor::varchar(120) AS actor, ' +
+    'COALESCE(NULLIF(BTRIM(group_code), ''''), ''-'')::varchar(40) AS group_code, ' +
+    'COALESCE(NULLIF(BTRIM(r_order_tests), ''''), ''-'')::varchar(100) AS r_order_tests, ' +
+    'COALESCE(NULLIF(BTRIM(ticket_ref), ''''), ''-'')::varchar(80) AS ticket_ref, ' +
+    'COALESCE(reason, '''')::varchar(500) AS reason ' +
+    'FROM lis.cprr_audit_log ' +
+    'WHERE periode = :p ' +
+    '  AND (:grp = '''' OR COALESCE(BTRIM(group_code), '''') = '''' OR UPPER(BTRIM(group_code)) = UPPER(BTRIM(:grp))) ' +
+    'ORDER BY event_time DESC, id DESC ' +
+    'LIMIT 500';
+  QAuditLog.ParamByName('p').AsString := SelectedPeriode;
+  QAuditLog.ParamByName('grp').AsString := SelectedGroupFilter;
+  QAuditLog.Open;
+  FAuditLogLoaded := True;
+  tsAuditLog.Caption := Format('Log Audit CPRR (%d)', [QAuditLog.RecordCount]);
 end;
 
 procedure TUniRepCprrInfinity.LoadActiveReportData(AShowProgress: Boolean);
@@ -808,6 +960,8 @@ begin
   FReagentLoaded := False;
   FDetailLoaded := False;
   FAuditLoaded := False;
+  FQcCalLoaded := False;
+  FAuditLogLoaded := False;
   ResetTabCaptions;
 
   if AShowProgress then
@@ -828,6 +982,10 @@ begin
     LoadDetailTab
   else if pcMain.ActivePage = tsAudit then
     LoadAuditTab
+  else if pcMain.ActivePage = tsQcCal then
+    LoadQcCalTab
+  else if pcMain.ActivePage = tsAuditLog then
+    LoadAuditLogTab
   else
     LoadGroupBillingTab;
 
@@ -915,6 +1073,44 @@ begin
       SetActionButtonsEnabled(True);
       FIsBusy := False;
     end;
+  end
+  else if (pcMain.ActivePage = tsQcCal) and (not FQcCalLoaded) then
+  begin
+    FIsBusy := True;
+    SetActionButtonsEnabled(False);
+    ShowMask('Memuat QC, Kalibrasi & Botol Reagen...');
+    UniSession.Synchronize();
+    try
+      try
+        LoadQcCalTab;
+      except
+        on E: Exception do
+          ShowMessage('Gagal memuat QC & Kalibrasi: ' + sLineBreak + E.Message);
+      end;
+    finally
+      HideMask;
+      SetActionButtonsEnabled(True);
+      FIsBusy := False;
+    end;
+  end
+  else if (pcMain.ActivePage = tsAuditLog) and (not FAuditLogLoaded) then
+  begin
+    FIsBusy := True;
+    SetActionButtonsEnabled(False);
+    ShowMask('Memuat Log Audit CPRR...');
+    UniSession.Synchronize();
+    try
+      try
+        LoadAuditLogTab;
+      except
+        on E: Exception do
+          ShowMessage('Gagal memuat Log Audit CPRR: ' + sLineBreak + E.Message);
+      end;
+    finally
+      HideMask;
+      SetActionButtonsEnabled(True);
+      FIsBusy := False;
+    end;
   end;
 end;
 
@@ -922,13 +1118,35 @@ procedure TUniRepCprrInfinity.cbAuditScopeChange(Sender: TObject);
 begin
   if FIsLoading or FIsBusy then
     Exit;
-  LoadAuditTab;
+  FIsBusy := True;
+  SetActionButtonsEnabled(False);
+  ShowMask('Memuat Audit Selisih & Rerun...');
+  UniSession.Synchronize();
+  try
+    try
+      LoadAuditTab;
+    except
+      on E: Exception do
+        ShowMessage('Gagal memuat Audit Selisih: ' + sLineBreak + E.Message);
+    end;
+  finally
+    HideMask;
+    SetActionButtonsEnabled(True);
+    FIsBusy := False;
+  end;
 end;
 
-procedure TUniRepCprrInfinity.ApplyOrderAdjustment(const AAdjType, AReason: string);
+procedure TUniRepCprrInfinity.ApplyOrderAdjustment(const AAdjType, AReason: string; const ATicketRef: string);
 var
   RotId, PeriodeVal: string;
 begin
+  if FIsBusy then
+    Exit;
+  if not CanModifyCprr then
+  begin
+    ShowMessage('Akun Viewer (read-only) tidak berwenang mengubah data penyesuaian CPRR.');
+    Exit;
+  end;
   if SameText(FCurrentLockStatus, 'LOCKED') then
   begin
     ShowMessage('Periode ini sudah TERKUNCI (' + FCurrentBarNo + '). Buka kunci BAR terlebih dahulu jika ingin melakukan koreksi audit.');
@@ -944,50 +1162,115 @@ begin
     Exit;
   PeriodeVal := SelectedPeriode;
 
-  QExec.Close;
-  if AAdjType = '' then
-  begin
-    QExec.SQL.Text :=
-      'DELETE FROM lis.cprr_reconcile_adjustment ' +
-      'WHERE periode = :p AND r_order_tests = :rot';
-    QExec.ParamByName('p').AsString := PeriodeVal;
-    QExec.ParamByName('rot').AsString := RotId;
-  end
-  else
-  begin
-    QExec.SQL.Text :=
-      'INSERT INTO lis.cprr_reconcile_adjustment ' +
-      '  (periode, r_order_tests, adjustment_type, exempt_rerun_qty, reason, created_by, updated_at) ' +
-      'VALUES (:p, :rot, :adj, 0, :rsn, :actor, CURRENT_TIMESTAMP) ' +
-      'ON CONFLICT (periode, r_order_tests) DO UPDATE SET ' +
-      '  adjustment_type = EXCLUDED.adjustment_type, ' +
-      '  exempt_rerun_qty = EXCLUDED.exempt_rerun_qty, ' +
-      '  reason = EXCLUDED.reason, ' +
-      '  created_by = EXCLUDED.created_by, ' +
-      '  updated_at = CURRENT_TIMESTAMP';
-    QExec.ParamByName('p').AsString := PeriodeVal;
-    QExec.ParamByName('rot').AsString := RotId;
-    QExec.ParamByName('adj').AsString := AAdjType;
-    QExec.ParamByName('rsn').AsString := AReason;
-    QExec.ParamByName('actor').AsString := CurrentActor;
+  FIsBusy := True;
+  SetActionButtonsEnabled(False);
+  ShowMask('Menyimpan penyesuaian & memuat ulang...');
+  UniSession.Synchronize();
+  try
+    try
+      QExec.Close;
+      QExec.SQL.Text :=
+        'SELECT lis.fn_cprr_apply_adjustment(:p, :rot, :adj, 0, :rsn, :tkt, :actor, :prof)';
+      QExec.ParamByName('p').AsString := PeriodeVal;
+      QExec.ParamByName('rot').AsString := RotId;
+      QExec.ParamByName('adj').AsString := AAdjType;
+      QExec.ParamByName('rsn').AsString := AReason;
+      QExec.ParamByName('tkt').AsString := ATicketRef;
+      QExec.ParamByName('actor').AsString := CurrentActor;
+      QExec.ParamByName('prof').AsInteger := UniMainModule.UserProfileIdInt;
+      QExec.Open;
+      QExec.Close;
+
+      LoadActiveReportData(False);
+      if not FAuditLoaded then
+        LoadAuditTab;
+      if QAudit.Active and (not QAudit.IsEmpty) then
+        QAudit.Locate('r_order_tests', RotId, []);
+
+      if AAdjType = '' then
+        ShowToast('Penyesuaian untuk ' + RotId + ' di-reset.')
+      else
+        ShowToast('Penyesuaian [' + AAdjType + '] disimpan untuk ' + RotId + '.');
+    except
+      on E: Exception do
+        ShowMessage('Gagal menyimpan penyesuaian CPRR: ' + sLineBreak + E.Message);
+    end;
+  finally
+    HideMask;
+    SetActionButtonsEnabled(True);
+    FIsBusy := False;
   end;
-  QExec.ExecSQL;
-
-  LoadActiveReportData(False);
-  if not FAuditLoaded then
-    LoadAuditTab;
-  if QAudit.Active and (not QAudit.IsEmpty) then
-    QAudit.Locate('r_order_tests', RotId, []);
-
-  if AAdjType = '' then
-    ShowToast('Penyesuaian untuk ' + RotId + ' di-reset.')
-  else
-    ShowToast('Penyesuaian [' + AAdjType + '] disimpan untuk ' + RotId + '.');
 end;
 
 procedure TUniRepCprrInfinity.btnMarkVendorFaultClick(Sender: TObject);
 begin
-  ApplyOrderAdjustment('VENDOR_FAULT_RERUN', 'Rerun akibat error alat / lot reagen (tanggungan vendor)');
+  if not CanModifyCprr then
+  begin
+    ShowMessage('Akun Viewer (read-only) tidak berwenang melakukan koreksi audit.');
+    Exit;
+  end;
+  if SameText(FCurrentLockStatus, 'LOCKED') then
+  begin
+    ShowMessage('Periode ini sudah TERKUNCI (' + FCurrentBarNo + ').');
+    Exit;
+  end;
+  if (not QAudit.Active) or QAudit.IsEmpty then
+  begin
+    ShowToast('Pilih baris pada tabel Audit terlebih dahulu.');
+    Exit;
+  end;
+  Prompt('Wajib isi No. Tiket / BA Servis FSE Vendor untuk Error Alat:', '', mtInformation, mbOKCancel, VendorFaultTicketCallback);
+end;
+
+procedure TUniRepCprrInfinity.VendorFaultTicketCallback(Sender: TComponent; AResult: Integer; AText: string);
+var
+  Tkt: string;
+begin
+  if AResult <> mrOK then
+    Exit;
+  Tkt := Trim(AText);
+  if Tkt = '' then
+  begin
+    ShowMessage('No. Tiket FSE vendor wajib diisi agar audit BPK/SPI & vendor dapat diverifikasi.');
+    Exit;
+  end;
+  ApplyOrderAdjustment(
+    'VENDOR_FAULT_RERUN',
+    'Rerun akibat error alat / lot reagen (tiket FSE: ' + Tkt + ')',
+    Tkt
+  );
+end;
+
+procedure TUniRepCprrInfinity.btnMarkAutoDilutionClick(Sender: TObject);
+begin
+  if not CanModifyCprr then
+  begin
+    ShowMessage('Akun Viewer (read-only) tidak berwenang melakukan koreksi audit.');
+    Exit;
+  end;
+  if SameText(FCurrentLockStatus, 'LOCKED') then
+  begin
+    ShowMessage('Periode ini sudah TERKUNCI (' + FCurrentBarNo + ').');
+    Exit;
+  end;
+  if (not QAudit.Active) or QAudit.IsEmpty then
+  begin
+    ShowToast('Pilih baris pada tabel Audit terlebih dahulu.');
+    Exit;
+  end;
+  Prompt('Catatan Auto-Dilution (OK untuk default):', 'Rerun otomatis akibat pengenceran/auto-dilution alat', mtInformation, mbOKCancel, AutoDilutionNoteCallback);
+end;
+
+procedure TUniRepCprrInfinity.AutoDilutionNoteCallback(Sender: TComponent; AResult: Integer; AText: string);
+var
+  NoteTxt: string;
+begin
+  if AResult <> mrOK then
+    Exit;
+  NoteTxt := Trim(AText);
+  if NoteTxt = '' then
+    NoteTxt := 'Rerun otomatis akibat pengenceran/auto-dilution alat';
+  ApplyOrderAdjustment('AUTO_DILUTION_EXEMPT', NoteTxt, '');
 end;
 
 procedure TUniRepCprrInfinity.btnMarkCitoBillableClick(Sender: TObject);
@@ -1017,59 +1300,117 @@ begin
 
   if SameText(FCurrentLockStatus, 'LOCKED') then
   begin
-    MessageDlg(
-      Format('Buka kunci BAR [%s] untuk periode %s (%s)? Data periode ini dapat direvisi kembali.',
+    if not CanUnlockBar then
+    begin
+      ShowMessage('Hanya user Admin (Supervisor/Ka.Lab) yang berwenang membuka kunci BAR.');
+      Exit;
+    end;
+    Prompt(
+      Format('Buka kunci BAR [%s] periode %s (%s)? Wajib isi alasan revisi (min. 5 karakter):',
         [FCurrentBarNo, SelectedPeriode, GrpLbl]),
-      mtConfirmation, mbYesNo, UnlockPeriodCallback
+      '',
+      mtInformation, mbOKCancel, UnlockPeriodPromptCallback
     );
   end
   else
   begin
-    MessageDlg(
-      Format('Kunci periode %s (%s) sebagai Berita Acara Rekonsiliasi (BAR)? Data tersimpan immutable dan terlindung dari overwrite sync.',
+    if not CanModifyCprr then
+    begin
+      ShowMessage('Akun Viewer (read-only) tidak berwenang mengunci periode BAR.');
+      Exit;
+    end;
+    Prompt(
+      Format('Kunci periode %s (%s) menjadi snapshot BAR immutable? Isi nama PIC RS (opsional):',
         [SelectedPeriode, GrpLbl]),
-      mtConfirmation, mbYesNo, LockPeriodCallback
+      '',
+      mtInformation, mbOKCancel, LockPeriodPromptCallback
     );
   end;
 end;
 
-procedure TUniRepCprrInfinity.LockPeriodCallback(Sender: TComponent; Res: Integer);
+procedure TUniRepCprrInfinity.LockPeriodPromptCallback(Sender: TComponent; AResult: Integer; AText: string);
 var
-  BarNo: string;
+  BarNo, PicRs: string;
 begin
-  if Res <> mrYes then
+  if AResult <> mrOK then
     Exit;
-  QExec.Close;
-  QExec.SQL.Text :=
-    'SELECT bar_number FROM lis.fn_cprr_lock_period(:p, :grp, :actor, '''', '''', :notes)';
-  QExec.ParamByName('p').AsString := SelectedPeriode;
-  QExec.ParamByName('grp').AsString := SelectedGroupFilter;
-  QExec.ParamByName('actor').AsString := CurrentActor;
-  QExec.ParamByName('notes').AsString := 'Dikunci melalui OpenLABs CPRR UI';
-  QExec.Open;
-  BarNo := Trim(QExec.FieldByName('bar_number').AsString);
-  QExec.Close;
+  if FIsBusy then
+    Exit;
+  PicRs := Trim(AText);
+  FIsBusy := True;
+  SetActionButtonsEnabled(False);
+  ShowMask('Mengunci periode BAR & menyimpan snapshot...');
+  UniSession.Synchronize();
+  try
+    try
+      QExec.Close;
+      QExec.SQL.Text :=
+        'SELECT bar_number FROM lis.fn_cprr_lock_period(:p, :grp, :actor, :rspic, '''', :notes, :prof)';
+      QExec.ParamByName('p').AsString := SelectedPeriode;
+      QExec.ParamByName('grp').AsString := SelectedGroupFilter;
+      QExec.ParamByName('actor').AsString := CurrentActor;
+      QExec.ParamByName('rspic').AsString := PicRs;
+      QExec.ParamByName('notes').AsString := 'Dikunci melalui OpenLABs CPRR UI (immutable snapshot)';
+      QExec.ParamByName('prof').AsInteger := UniMainModule.UserProfileIdInt;
+      QExec.Open;
+      BarNo := Trim(QExec.FieldByName('bar_number').AsString);
+      QExec.Close;
 
-  LoadActiveReportData(False);
-  ShowToast('Periode dikunci sebagai ' + BarNo + '.');
+      LoadActiveReportData(False);
+      ShowToast('Periode dikunci sebagai ' + BarNo + ' (snapshot frozen).');
+    except
+      on E: Exception do
+        ShowMessage('Gagal mengunci periode BAR: ' + sLineBreak + E.Message);
+    end;
+  finally
+    HideMask;
+    SetActionButtonsEnabled(True);
+    FIsBusy := False;
+  end;
 end;
 
-procedure TUniRepCprrInfinity.UnlockPeriodCallback(Sender: TComponent; Res: Integer);
+procedure TUniRepCprrInfinity.UnlockPeriodPromptCallback(Sender: TComponent; AResult: Integer; AText: string);
+var
+  ReasonTxt: string;
 begin
-  if Res <> mrYes then
+  if AResult <> mrOK then
     Exit;
-  QExec.Close;
-  QExec.SQL.Text :=
-    'SELECT lis.fn_cprr_unlock_period(:p, :grp, :actor, :notes)';
-  QExec.ParamByName('p').AsString := SelectedPeriode;
-  QExec.ParamByName('grp').AsString := SelectedGroupFilter;
-  QExec.ParamByName('actor').AsString := CurrentActor;
-  QExec.ParamByName('notes').AsString := 'Dibuka ulang melalui OpenLABs CPRR UI';
-  QExec.Open;
-  QExec.Close;
+  if FIsBusy then
+    Exit;
+  ReasonTxt := Trim(AText);
+  if Length(ReasonTxt) < 5 then
+  begin
+    ShowMessage('Alasan buka kunci BAR wajib diisi (minimal 5 karakter) untuk jejak audit BPK/SPI.');
+    Exit;
+  end;
+  FIsBusy := True;
+  SetActionButtonsEnabled(False);
+  ShowMask('Membuka kunci periode BAR...');
+  UniSession.Synchronize();
+  try
+    try
+      QExec.Close;
+      QExec.SQL.Text :=
+        'SELECT lis.fn_cprr_unlock_period(:p, :grp, :actor, :notes, :prof)';
+      QExec.ParamByName('p').AsString := SelectedPeriode;
+      QExec.ParamByName('grp').AsString := SelectedGroupFilter;
+      QExec.ParamByName('actor').AsString := CurrentActor;
+      QExec.ParamByName('notes').AsString := ReasonTxt;
+      QExec.ParamByName('prof').AsInteger := UniMainModule.UserProfileIdInt;
+      QExec.Open;
+      QExec.Close;
 
-  LoadActiveReportData(False);
-  ShowToast('Kunci periode dibuka untuk revisi.');
+      LoadActiveReportData(False);
+      ShowToast('Kunci periode dibuka untuk revisi.');
+    except
+      on E: Exception do
+        ShowMessage('Gagal membuka kunci BAR: ' + sLineBreak + E.Message);
+    end;
+  finally
+    HideMask;
+    SetActionButtonsEnabled(True);
+    FIsBusy := False;
+  end;
 end;
 
 procedure TUniRepCprrInfinity.btnTampilkanClick(Sender: TObject);
@@ -1089,6 +1430,10 @@ begin
         ActiveCnt := QDetail.RecordCount
       else if pcMain.ActivePage = tsAudit then
         ActiveCnt := QAudit.RecordCount
+      else if pcMain.ActivePage = tsQcCal then
+        ActiveCnt := QQcCal.RecordCount
+      else if pcMain.ActivePage = tsAuditLog then
+        ActiveCnt := QAuditLog.RecordCount
       else
         ActiveCnt := QGroupBill.RecordCount;
       UniSession.AddJS('Ext.toast({html: "' + JsToastEsc(Format('Data CPRR %s dimuat (%d baris).', [SelectedPeriode, ActiveCnt])) + '", header: false, autoCloseDelay: 3000});');

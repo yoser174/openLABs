@@ -10,7 +10,8 @@ uses
   FireDAC.Stan.Async, FireDAC.DApt, FireDAC.Comp.DataSet, FireDAC.Comp.Client,
   uniGUITypes, uniGUIAbstractClasses, uniGUIClasses, uniGUIFrame,
   uniGUIBaseClasses, uniPanel, uniPageControl, uniSplitter, uniButton,
-  uniLabel, uniEdit, uniCheckBox, uniBasicGrid, uniDBGrid;
+  uniLabel, uniEdit, uniCheckBox, uniMultiItem, uniComboBox,
+  uniBasicGrid, uniDBGrid;
 
 type
   TUniAdmInstrumentGroup = class(TUniFrame)
@@ -40,6 +41,16 @@ type
     edRerunThreshold: TUniEdit;
     lblQcWarnPct: TUniLabel;
     edQcWarnPct: TUniEdit;
+    lblMinVolume: TUniLabel;
+    edMinVolume: TUniEdit;
+    lblPpnMode: TUniLabel;
+    cbPpnMode: TUniComboBox;
+    lblPpnPct: TUniLabel;
+    edPpnPct: TUniEdit;
+    lblContractNo: TUniLabel;
+    edContractNo: TUniEdit;
+    lblContractPeriod: TUniLabel;
+    edContractPeriod: TUniEdit;
     btnSave: TUniButton;
     btnDelete: TUniButton;
     grdGroup: TUniDBGrid;
@@ -170,6 +181,11 @@ begin
   edNotes.Text := '';
   edRerunThreshold.Text := '5.00';
   edQcWarnPct.Text := '15.00';
+  edMinVolume.Text := '0';
+  cbPpnMode.ItemIndex := 0;
+  edPpnPct.Text := '11.00';
+  edContractNo.Text := '';
+  edContractPeriod.Text := '';
   cbActive.Checked := True;
   lblGroupInstHdr.Caption := 'Group Baru (simpan terlebih dahulu)';
   QGroupInst.Close;
@@ -195,6 +211,11 @@ begin
       'COALESCE(g.vendor_name, '''')::varchar(120) AS vendor_name, ' +
       'g.sort_order, g.is_active, ' +
       'g.rerun_threshold_pct, g.qc_overhead_warn_pct, ' +
+      'COALESCE(g.monthly_min_volume, 0)::int AS monthly_min_volume, ' +
+      'COALESCE(g.contract_no, '''')::varchar(80) AS contract_no, ' +
+      'COALESCE(g.contract_period, '''')::varchar(80) AS contract_period, ' +
+      'COALESCE(g.ppn_mode, ''EXCLUDE_PPN'')::varchar(20) AS ppn_mode, ' +
+      'COALESCE(g.ppn_pct, 11.00)::numeric(5,2) AS ppn_pct, ' +
       'COALESCE(g.notes, '''')::varchar(255) AS notes, ' +
       'COUNT(DISTINCT im.instrument_id)::int AS inst_cnt, ' +
       'COUNT(DISTINCT wu.work_unit) FILTER (WHERE wu.is_active)::int AS wu_cnt ' +
@@ -204,7 +225,8 @@ begin
       'WHERE (:q = '''' OR g.group_code ILIKE :pat OR g.group_name ILIKE :pat ' +
       '  OR COALESCE(g.vendor_name, '''') ILIKE :pat) ' +
       'GROUP BY g.id, g.group_code, g.group_name, g.vendor_name, g.sort_order, ' +
-      '  g.is_active, g.rerun_threshold_pct, g.qc_overhead_warn_pct, g.notes ' +
+      '  g.is_active, g.rerun_threshold_pct, g.qc_overhead_warn_pct, ' +
+      '  g.monthly_min_volume, g.contract_no, g.contract_period, g.ppn_mode, g.ppn_pct, g.notes ' +
       'ORDER BY g.sort_order ASC, g.group_name ASC';
     QGroup.ParamByName('q').AsString := Q;
     QGroup.ParamByName('pat').AsString := '%' + Q + '%';
@@ -237,6 +259,16 @@ begin
     edSortOrder.Text := IntToStr(QGroup.FieldByName('sort_order').AsInteger);
     edRerunThreshold.Text := FormatFloat('0.00', QGroup.FieldByName('rerun_threshold_pct').AsFloat, TFormatSettings.Invariant);
     edQcWarnPct.Text := FormatFloat('0.00', QGroup.FieldByName('qc_overhead_warn_pct').AsFloat, TFormatSettings.Invariant);
+    edMinVolume.Text := IntToStr(QGroup.FieldByName('monthly_min_volume').AsInteger);
+    if SameText(QGroup.FieldByName('ppn_mode').AsString, 'INCLUDE_PPN') then
+      cbPpnMode.ItemIndex := 1
+    else if SameText(QGroup.FieldByName('ppn_mode').AsString, 'EXEMPT_PPN') then
+      cbPpnMode.ItemIndex := 2
+    else
+      cbPpnMode.ItemIndex := 0;
+    edPpnPct.Text := FormatFloat('0.00', QGroup.FieldByName('ppn_pct').AsFloat, TFormatSettings.Invariant);
+    edContractNo.Text := QGroup.FieldByName('contract_no').AsString;
+    edContractPeriod.Text := QGroup.FieldByName('contract_period').AsString;
     edNotes.Text := QGroup.FieldByName('notes').AsString;
     cbActive.Checked := QGroup.FieldByName('is_active').AsBoolean;
     lblGroupInstHdr.Caption := Format(
@@ -360,6 +392,18 @@ begin
   edGroupName.Text := FSelectedGroupName;
   edVendorName.Text := QGroup.FieldByName('vendor_name').AsString;
   edSortOrder.Text := IntToStr(QGroup.FieldByName('sort_order').AsInteger);
+  edRerunThreshold.Text := FormatFloat('0.00', QGroup.FieldByName('rerun_threshold_pct').AsFloat, TFormatSettings.Invariant);
+  edQcWarnPct.Text := FormatFloat('0.00', QGroup.FieldByName('qc_overhead_warn_pct').AsFloat, TFormatSettings.Invariant);
+  edMinVolume.Text := IntToStr(QGroup.FieldByName('monthly_min_volume').AsInteger);
+  if SameText(QGroup.FieldByName('ppn_mode').AsString, 'INCLUDE_PPN') then
+    cbPpnMode.ItemIndex := 1
+  else if SameText(QGroup.FieldByName('ppn_mode').AsString, 'EXEMPT_PPN') then
+    cbPpnMode.ItemIndex := 2
+  else
+    cbPpnMode.ItemIndex := 0;
+  edPpnPct.Text := FormatFloat('0.00', QGroup.FieldByName('ppn_pct').AsFloat, TFormatSettings.Invariant);
+  edContractNo.Text := QGroup.FieldByName('contract_no').AsString;
+  edContractPeriod.Text := QGroup.FieldByName('contract_period').AsString;
   edNotes.Text := QGroup.FieldByName('notes').AsString;
   cbActive.Checked := QGroup.FieldByName('is_active').AsBoolean;
   lblGroupInstHdr.Caption := Format(
@@ -416,21 +460,35 @@ end;
 
 procedure TUniAdmInstrumentGroup.btnSaveClick(Sender: TObject);
 var
-  CodeVal, NameVal, VendorVal, NotesVal, Actor: string;
-  SortVal: Integer;
-  RerunThrVal, QcWarnVal: Double;
+  CodeVal, NameVal, VendorVal, NotesVal, Actor, ContractNoVal, ContractPeriodVal, PpnModeVal: string;
+  SortVal, MinVolVal: Integer;
+  RerunThrVal, QcWarnVal, PpnPctVal: Double;
 begin
   CodeVal := UpperCase(Trim(edGroupCode.Text));
   NameVal := Trim(edGroupName.Text);
   VendorVal := Trim(edVendorName.Text);
   NotesVal := Trim(edNotes.Text);
+  ContractNoVal := Trim(edContractNo.Text);
+  ContractPeriodVal := Trim(edContractPeriod.Text);
   SortVal := StrToIntDef(Trim(edSortOrder.Text), 10);
+  MinVolVal := StrToIntDef(Trim(edMinVolume.Text), 0);
+  if MinVolVal < 0 then
+    MinVolVal := 0;
   RerunThrVal := StrToFloatDef(StringReplace(Trim(edRerunThreshold.Text), ',', '.', [rfReplaceAll]), 5.00, TFormatSettings.Invariant);
   if (RerunThrVal < 0) or (RerunThrVal > 100) then
     RerunThrVal := 5.00;
   QcWarnVal := StrToFloatDef(StringReplace(Trim(edQcWarnPct.Text), ',', '.', [rfReplaceAll]), 15.00, TFormatSettings.Invariant);
   if (QcWarnVal < 0) or (QcWarnVal > 200) then
     QcWarnVal := 15.00;
+  PpnPctVal := StrToFloatDef(StringReplace(Trim(edPpnPct.Text), ',', '.', [rfReplaceAll]), 11.00, TFormatSettings.Invariant);
+  if (PpnPctVal < 0) or (PpnPctVal > 100) then
+    PpnPctVal := 11.00;
+  case cbPpnMode.ItemIndex of
+    1: PpnModeVal := 'INCLUDE_PPN';
+    2: PpnModeVal := 'EXEMPT_PPN';
+  else
+    PpnModeVal := 'EXCLUDE_PPN';
+  end;
 
   if (CodeVal = '') or (NameVal = '') then
   begin
@@ -447,6 +505,8 @@ begin
       'SET group_code = :code, group_name = :name, ' +
       '  vendor_name = NULLIF(:vendor, ''''), sort_order = :sort_ord, ' +
       '  rerun_threshold_pct = :rerun_thr, qc_overhead_warn_pct = :qc_warn, ' +
+      '  monthly_min_volume = :min_vol, contract_no = NULLIF(:cno, ''''), ' +
+      '  contract_period = NULLIF(:cper, ''''), ppn_mode = :ppn_mode, ppn_pct = :ppn_pct, ' +
       '  is_active = :active, notes = NULLIF(:notes, ''''), ' +
       '  updated_by = :actor, updated_at = CURRENT_TIMESTAMP ' +
       'WHERE id = :id';
@@ -457,9 +517,11 @@ begin
     QExec.SQL.Text :=
       'INSERT INTO lis.infinity_instrument_group ' +
       '  (group_code, group_name, vendor_name, sort_order, rerun_threshold_pct, qc_overhead_warn_pct, ' +
+      '   monthly_min_volume, contract_no, contract_period, ppn_mode, ppn_pct, ' +
       '   is_active, notes, created_by, updated_by, updated_at) ' +
       'VALUES ' +
       '  (:code, :name, NULLIF(:vendor, ''''), :sort_ord, :rerun_thr, :qc_warn, ' +
+      '   :min_vol, NULLIF(:cno, ''''), NULLIF(:cper, ''''), :ppn_mode, :ppn_pct, ' +
       '   :active, NULLIF(:notes, ''''), :actor, :actor, CURRENT_TIMESTAMP) ' +
       'ON CONFLICT (group_code) DO UPDATE SET ' +
       '  group_name = EXCLUDED.group_name, ' +
@@ -467,6 +529,11 @@ begin
       '  sort_order = EXCLUDED.sort_order, ' +
       '  rerun_threshold_pct = EXCLUDED.rerun_threshold_pct, ' +
       '  qc_overhead_warn_pct = EXCLUDED.qc_overhead_warn_pct, ' +
+      '  monthly_min_volume = EXCLUDED.monthly_min_volume, ' +
+      '  contract_no = EXCLUDED.contract_no, ' +
+      '  contract_period = EXCLUDED.contract_period, ' +
+      '  ppn_mode = EXCLUDED.ppn_mode, ' +
+      '  ppn_pct = EXCLUDED.ppn_pct, ' +
       '  is_active = EXCLUDED.is_active, ' +
       '  notes = EXCLUDED.notes, ' +
       '  updated_by = EXCLUDED.updated_by, ' +
@@ -478,6 +545,11 @@ begin
   QExec.ParamByName('sort_ord').AsInteger := SortVal;
   QExec.ParamByName('rerun_thr').AsFloat := RerunThrVal;
   QExec.ParamByName('qc_warn').AsFloat := QcWarnVal;
+  QExec.ParamByName('min_vol').AsInteger := MinVolVal;
+  QExec.ParamByName('cno').AsString := ContractNoVal;
+  QExec.ParamByName('cper').AsString := ContractPeriodVal;
+  QExec.ParamByName('ppn_mode').AsString := PpnModeVal;
+  QExec.ParamByName('ppn_pct').AsFloat := PpnPctVal;
   QExec.ParamByName('active').AsBoolean := cbActive.Checked;
   QExec.ParamByName('notes').AsString := NotesVal;
   QExec.ParamByName('actor').AsString := Actor;

@@ -551,9 +551,9 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
       end
       object pnlInfEditor: TUniContainerPanel
         Left = 0
-        Top = 484
+        Top = 448
         Width = 1152
-        Height = 122
+        Height = 158
         Hint = ''
         ParentColor = False
         Align = alBottom
@@ -696,34 +696,103 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
           Caption = 'Ditagihkan CPRR'
           TabOrder = 14
         end
+        object lblInfPanelMode: TUniLabel
+          Left = 12
+          Top = 118
+          Width = 90
+          Height = 15
+          Hint = ''
+          Caption = 'Mode Billing:'
+          TabOrder = 15
+        end
+        object cbInfPanelMode: TUniComboBox
+          Left = 150
+          Top = 114
+          Width = 160
+          Height = 24
+          Hint = 'PER_TEST = biasa | PANEL_ANCHOR = penanda tagih paket | PANEL_MEMBER_INCLUDED = anggota paket gratis'
+          Style = csDropDownList
+          Text = ''
+          Items.Strings = (
+            'PER_TEST'
+            'PANEL_ANCHOR'
+            'PANEL_MEMBER_INCLUDED')
+          ItemIndex = 0
+          TabOrder = 16
+        end
+        object lblInfPanelGroup: TUniLabel
+          Left = 324
+          Top = 118
+          Width = 72
+          Height = 15
+          Hint = ''
+          Caption = 'Kode Paket:'
+          TabOrder = 17
+        end
+        object edInfPanelGroup: TUniEdit
+          Left = 404
+          Top = 114
+          Width = 108
+          Height = 24
+          Hint = 'Kode paket panel (mis. CBC_DL, ELEKTROLIT)'
+          Text = ''
+          TabOrder = 18
+        end
+        object lblInfTestsPerBottle: TUniLabel
+          Left = 524
+          Top = 118
+          Width = 66
+          Height = 15
+          Hint = ''
+          Caption = 'Tes/Botol:'
+          TabOrder = 19
+        end
+        object edInfTestsPerBottle: TUniEdit
+          Left = 594
+          Top = 114
+          Width = 58
+          Height = 24
+          Hint = 'Kapasitas tes per botol/kaset reagen (untuk perhitungan Yield %)'
+          Text = '0'
+          TabOrder = 20
+        end
+        object cbInfManualKit: TUniCheckBox
+          Left = 664
+          Top = 117
+          Width = 132
+          Height = 17
+          Hint = 'Centang jika merupakan kit manual berbayar resmi vendor (bukan input manual gratis)'
+          Caption = 'Kit Manual Vendor'
+          TabOrder = 21
+        end
         object btnInfNew: TUniButton
           Left = 804
-          Top = 78
+          Top = 112
           Width = 78
           Height = 28
           Hint = ''
           Caption = 'Baru'
-          TabOrder = 15
+          TabOrder = 22
           OnClick = btnInfNewClick
         end
         object btnInfSave: TUniButton
           Left = 890
-          Top = 78
+          Top = 112
           Width = 105
           Height = 28
           Hint = ''
           Caption = 'Simpan'
-          TabOrder = 16
+          TabOrder = 23
           OnClick = btnInfSaveClick
         end
         object btnInfDelete: TUniButton
           Left = 1003
-          Top = 78
+          Top = 112
           Width = 95
           Height = 28
           Hint = ''
           Caption = 'Hapus'
-          TabOrder = 17
+          TabOrder = 24
           OnClick = btnInfDeleteClick
         end
       end
@@ -731,7 +800,7 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
         Left = 0
         Top = 44
         Width = 1152
-        Height = 440
+        Height = 404
         Hint = ''
         DataSource = dsInfMaster
         Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
@@ -784,6 +853,18 @@ object UniMapTindakanInfinity: TUniMapTindakanInfinity
             FieldName = 'is_billable'
             Title.Caption = 'Billable'
             Width = 62
+          end
+          item
+            FieldName = 'panel_billing_mode'
+            Title.Caption = 'Mode Billing'
+            Width = 115
+          end
+          item
+            FieldName = 'tests_per_bottle'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Tes/Btl'
+            Width = 60
+            Alignment = taRightJustify
           end
           item
             FieldName = 'mapped_cnt'

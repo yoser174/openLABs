@@ -77,6 +77,13 @@ type
     edInfUnitCost: TUniEdit;
     cbInfCalculated: TUniCheckBox;
     cbInfBillable: TUniCheckBox;
+    lblInfPanelMode: TUniLabel;
+    cbInfPanelMode: TUniComboBox;
+    lblInfPanelGroup: TUniLabel;
+    edInfPanelGroup: TUniEdit;
+    lblInfTestsPerBottle: TUniLabel;
+    edInfTestsPerBottle: TUniEdit;
+    cbInfManualKit: TUniCheckBox;
     btnInfNew: TUniButton;
     btnInfSave: TUniButton;
     btnInfDelete: TUniButton;
@@ -206,6 +213,10 @@ begin
   cbInfCalculated.Checked := False;
   cbInfBillable.Checked := True;
   cbInfActive.Checked := True;
+  cbInfPanelMode.ItemIndex := 0;
+  edInfPanelGroup.Text := '';
+  edInfTestsPerBottle.Text := '0';
+  cbInfManualKit.Checked := False;
   if edInfRTests.CanFocus then
     edInfRTests.SetFocus;
 end;
@@ -384,13 +395,18 @@ begin
       'COALESCE(im.reagent_name, '''')::varchar(255) AS reagent_name, ' +
       'im.reagent_per_test, COALESCE(im.unit_cost, 0.00)::numeric(14,2) AS unit_cost, ' +
       'im.is_calculated, im.is_billable, im.is_active, ' +
+      'COALESCE(im.is_manual_kit, false) AS is_manual_kit, ' +
+      'COALESCE(im.panel_billing_mode, ''PER_TEST'')::varchar(24) AS panel_billing_mode, ' +
+      'COALESCE(im.panel_group_code, '''')::varchar(40) AS panel_group_code, ' +
+      'COALESCE(im.tests_per_bottle, 0)::int AS tests_per_bottle, ' +
       'COUNT(mp.id) FILTER (WHERE mp.status = ''ACTIVE'')::int AS mapped_cnt ' +
       'FROM lis.infinity_test_master im ' +
       'LEFT JOIN lis.test_infinity_map mp ON mp.r_tests = im.r_tests ' +
       'WHERE (:q = '''' OR im.r_tests ILIKE :pat OR im.test_name ILIKE :pat ' +
       '  OR im.reagent_name ILIKE :pat OR im.reagent_code ILIKE :pat) ' +
       'GROUP BY im.r_tests, im.test_name, im.reagent_code, im.reagent_name, ' +
-      '  im.reagent_per_test, im.unit_cost, im.is_calculated, im.is_billable, im.is_active ' +
+      '  im.reagent_per_test, im.unit_cost, im.is_calculated, im.is_billable, im.is_active, ' +
+      '  im.is_manual_kit, im.panel_billing_mode, im.panel_group_code, im.tests_per_bottle ' +
       'ORDER BY im.r_tests ASC ' +
       'LIMIT 1000';
     QInfMaster.ParamByName('q').AsString := Q;
@@ -434,6 +450,15 @@ begin
   cbInfCalculated.Checked := QInfMaster.FieldByName('is_calculated').AsBoolean;
   cbInfBillable.Checked := QInfMaster.FieldByName('is_billable').AsBoolean;
   cbInfActive.Checked := QInfMaster.FieldByName('is_active').AsBoolean;
+  if SameText(QInfMaster.FieldByName('panel_billing_mode').AsString, 'PANEL_ANCHOR') then
+    cbInfPanelMode.ItemIndex := 1
+  else if SameText(QInfMaster.FieldByName('panel_billing_mode').AsString, 'PANEL_MEMBER_INCLUDED') then
+    cbInfPanelMode.ItemIndex := 2
+  else
+    cbInfPanelMode.ItemIndex := 0;
+  edInfPanelGroup.Text := QInfMaster.FieldByName('panel_group_code').AsString;
+  edInfTestsPerBottle.Text := IntToStr(QInfMaster.FieldByName('tests_per_bottle').AsInteger);
+  cbInfManualKit.Checked := QInfMaster.FieldByName('is_manual_kit').AsBoolean;
 end;
 
 procedure TUniMapTindakanInfinity.cbInfCalculatedClick(Sender: TObject);
@@ -718,14 +743,25 @@ end;
 
 procedure TUniMapTindakanInfinity.btnInfSaveClick(Sender: TObject);
 var
-  RTest, TName, ReagCode, ReagName, Actor: string;
+  RTest, TName, ReagCode, ReagName, Actor, PanelMode, PanelGrp: string;
   PerTest, UnitCost: Double;
+  TestsPerBtl: Integer;
   IsCalc, IsBill: Boolean;
 begin
   RTest := Trim(edInfRTests.Text);
   TName := Trim(edInfTestName.Text);
   ReagCode := Trim(edInfReagentCode.Text);
   ReagName := Trim(edInfReagentName.Text);
+  PanelGrp := UpperCase(Trim(edInfPanelGroup.Text));
+  case cbInfPanelMode.ItemIndex of
+    1: PanelMode := 'PANEL_ANCHOR';
+    2: PanelMode := 'PANEL_MEMBER_INCLUDED';
+  else
+    PanelMode := 'PER_TEST';
+  end;
+  TestsPerBtl := StrToIntDef(Trim(edInfTestsPerBottle.Text), 0);
+  if TestsPerBtl < 0 then
+    TestsPerBtl := 0;
   PerTest := StrToFloatDef(StringReplace(Trim(edInfReagentPerTest.Text), ',', '.', [rfReplaceAll]), 1.0, TFormatSettings.Invariant);
   if PerTest < 0 then
     PerTest := 0.0;
@@ -748,10 +784,12 @@ begin
   QExec.SQL.Text :=
     'INSERT INTO lis.infinity_test_master ' +
     '  (r_tests, test_name, reagent_code, reagent_name, reagent_per_test, ' +
-    '   unit_cost, is_calculated, is_billable, source, is_active, created_by, updated_by, updated_at) ' +
+    '   unit_cost, is_calculated, is_billable, is_manual_kit, panel_billing_mode, ' +
+    '   panel_group_code, tests_per_bottle, source, is_active, created_by, updated_by, updated_at) ' +
     'VALUES ' +
     '  (:r_tests, :test_name, NULLIF(:reag_code, ''''), NULLIF(:reag_name, ''''), ' +
-    '   :per_test, :unit_cost, :is_calc, :is_bill, ''MANUAL'', :is_active, :actor, :actor, CURRENT_TIMESTAMP) ' +
+    '   :per_test, :unit_cost, :is_calc, :is_bill, :man_kit, :panel_mode, ' +
+    '   NULLIF(:panel_grp, ''''), :tests_btl, ''MANUAL'', :is_active, :actor, :actor, CURRENT_TIMESTAMP) ' +
     'ON CONFLICT (r_tests) DO UPDATE SET ' +
     '  test_name = EXCLUDED.test_name, ' +
     '  reagent_code = EXCLUDED.reagent_code, ' +
@@ -760,6 +798,10 @@ begin
     '  unit_cost = EXCLUDED.unit_cost, ' +
     '  is_calculated = EXCLUDED.is_calculated, ' +
     '  is_billable = EXCLUDED.is_billable, ' +
+    '  is_manual_kit = EXCLUDED.is_manual_kit, ' +
+    '  panel_billing_mode = EXCLUDED.panel_billing_mode, ' +
+    '  panel_group_code = EXCLUDED.panel_group_code, ' +
+    '  tests_per_bottle = EXCLUDED.tests_per_bottle, ' +
     '  source = ''MANUAL'', ' +
     '  is_active = EXCLUDED.is_active, ' +
     '  updated_by = EXCLUDED.updated_by, ' +
@@ -772,6 +814,10 @@ begin
   QExec.ParamByName('unit_cost').AsFloat := UnitCost;
   QExec.ParamByName('is_calc').AsBoolean := IsCalc;
   QExec.ParamByName('is_bill').AsBoolean := IsBill;
+  QExec.ParamByName('man_kit').AsBoolean := cbInfManualKit.Checked;
+  QExec.ParamByName('panel_mode').AsString := PanelMode;
+  QExec.ParamByName('panel_grp').AsString := PanelGrp;
+  QExec.ParamByName('tests_btl').AsInteger := TestsPerBtl;
   QExec.ParamByName('is_active').AsBoolean := cbInfActive.Checked;
   QExec.ParamByName('actor').AsString := Actor;
   QExec.ExecSQL;

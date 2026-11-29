@@ -126,7 +126,10 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
         'Non-Pasien / QC'
         'Kalkulasi Non-Billable'
         'Hasil Belum Valid'
-        'Duplikat Bulan Lalu')
+        'Duplikat Bulan Lalu'
+        'Manual Tanpa Alat'
+        'Termasuk Paket (Panel)'
+        'Alat Tanpa Order & Pasien')
       ItemIndex = 0
       TabOrder = 9
       OnChange = OnFilterChanged
@@ -134,7 +137,7 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
     object btnTampilkan: TUniButton
       Left = 14
       Top = 48
-      Width = 112
+      Width = 118
       Height = 30
       Hint = 'Muat ulang laporan CPRR sesuai filter'
       Caption = 'Tampilkan'
@@ -143,9 +146,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       OnClick = btnTampilkanClick
     end
     object btnReset: TUniButton
-      Left = 134
+      Left = 140
       Top = 48
-      Width = 82
+      Width = 90
       Height = 30
       Hint = 'Kembalikan filter ke pengaturan awal'
       Caption = 'Reset'
@@ -154,9 +157,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       OnClick = btnResetClick
     end
     object btnPdf: TUniButton
-      Left = 228
+      Left = 238
       Top = 48
-      Width = 166
+      Width = 178
       Height = 30
       Hint = 'Tampilkan preview PDF BAR melalui JasperReports'
       Caption = 'Preview PDF (BAR)'
@@ -165,9 +168,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       OnClick = btnPdfClick
     end
     object btnExcel: TUniButton
-      Left = 402
+      Left = 424
       Top = 48
-      Width = 124
+      Width = 146
       Height = 30
       Hint = 'Unduh laporan Excel (.xlsx) dari JasperReports'
       Caption = 'Excel (Jasper)'
@@ -176,9 +179,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       OnClick = btnExcelClick
     end
     object btnCsv: TUniButton
-      Left = 534
+      Left = 578
       Top = 48
-      Width = 108
+      Width = 126
       Height = 30
       Hint = 'Export tabel perbandingan ke file CSV'
       Caption = 'Export CSV'
@@ -187,9 +190,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       OnClick = btnCsvClick
     end
     object btnLockPeriod: TUniButton
-      Left = 650
+      Left = 712
       Top = 48
-      Width = 152
+      Width = 192
       Height = 30
       Hint = 'Kunci / Buka Kunci snapshot Berita Acara Rekonsiliasi (BAR)'
       Caption = 'Kunci Periode (BAR)'
@@ -198,9 +201,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       OnClick = btnLockPeriodClick
     end
     object lblScopeHint: TUniLabel
-      Left = 812
+      Left = 914
       Top = 55
-      Width = 334
+      Width = 232
       Height = 16
       Hint = ''
       Alignment = taRightJustify
@@ -339,10 +342,17 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             Alignment = taRightJustify
           end
           item
-            FieldName = 'qc_cal_runs'
+            FieldName = 'qc_runs'
             Title.Alignment = taRightJustify
-            Title.Caption = 'QC/Cal'
-            Width = 65
+            Title.Caption = 'QC'
+            Width = 58
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'cal_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Kalibrasi'
+            Width = 64
             Alignment = taRightJustify
           end
           item
@@ -350,6 +360,20 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             Title.Alignment = taRightJustify
             Title.Caption = '% QC/Cal'
             Width = 70
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'bottles_loaded'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Botol Pasang'
+            Width = 76
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'bottles_discarded'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Botol Habis'
+            Width = 72
             Alignment = taRightJustify
           end
           item
@@ -368,6 +392,27 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             FieldName = 'bar_number'
             Title.Caption = 'No. BAR'
             Width = 155
+          end
+          item
+            FieldName = 'monthly_min_volume'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Min. Vol'
+            Width = 72
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'min_volume_shortfall'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Shortfall'
+            Width = 72
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'est_grand_total_cost'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Total+PPN (Rp)'
+            Width = 112
+            Alignment = taRightJustify
           end>
       end
     end
@@ -383,8 +428,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
         DataSource = dsReagent
         Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
         ReadOnly = True
-        WebOptions.Paged = False
-        WebOptions.FetchAll = True
+        WebOptions.Paged = True
+        WebOptions.PageSize = 50
+        WebOptions.FetchAll = False
         LoadMask.Message = 'Loading data...'
         EnableColumnHide = False
         Align = alClient
@@ -485,10 +531,31 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             Alignment = taRightJustify
           end
           item
-            FieldName = 'qc_cal_runs'
+            FieldName = 'qc_runs'
             Title.Alignment = taRightJustify
-            Title.Caption = 'QC/Cal'
+            Title.Caption = 'QC'
+            Width = 56
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'cal_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Kalibrasi'
             Width = 62
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'bottles_loaded'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Botol Pasang'
+            Width = 76
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'bottles_discarded'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Botol Habis'
+            Width = 72
             Alignment = taRightJustify
           end
           item
@@ -512,8 +579,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
         DataSource = dsDetail
         Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
         ReadOnly = True
-        WebOptions.Paged = False
-        WebOptions.FetchAll = True
+        WebOptions.Paged = True
+        WebOptions.PageSize = 50
+        WebOptions.FetchAll = False
         LoadMask.Message = 'Loading data...'
         EnableColumnHide = False
         Align = alClient
@@ -635,7 +703,7 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
         Left = 0
         Top = 0
         Width = 1152
-        Height = 42
+        Height = 76
         Hint = ''
         ParentColor = False
         Color = 15987699
@@ -651,9 +719,9 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
           TabOrder = 0
         end
         object cbAuditScope: TUniComboBox
-          Left = 84
+          Left = 82
           Top = 9
-          Width = 232
+          Width = 245
           Height = 25
           Hint = ''
           Style = csDropDownList
@@ -662,67 +730,81 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             'Selisih SIMRS & Rerun (>1)'
             'Hanya Selisih SIMRS (Unmatched)'
             'Semua Order yang Di-Rerun'
-            'Non-Billable / Kalkulasi / QC')
+            'Non-Billable / Kalkulasi / QC'
+            'Alat Tanpa Order & Pasien (No-Patient)'
+            'Jalan di Alat, Belum Valid (Unvalidated)')
           ItemIndex = 0
           TabOrder = 1
           OnChange = cbAuditScopeChange
         end
         object btnMarkVendorFault: TUniButton
-          Left = 330
+          Left = 335
           Top = 8
-          Width = 152
+          Width = 182
           Height = 27
-          Hint = 'Kecualikan rerun karena error alat / lot reagen (tanggungan vendor)'
+          Hint = 'Kecualikan rerun karena error alat / lot reagen (wajib No. Tiket FSE)'
           Caption = 'Error Alat (Vendor)'
           IconCls = 'x-fas fa-tools'
           TabOrder = 2
           OnClick = btnMarkVendorFaultClick
         end
-        object btnMarkCitoBillable: TUniButton
-          Left = 490
+        object btnMarkAutoDilution: TUniButton
+          Left = 525
           Top = 8
-          Width = 166
+          Width = 162
+          Height = 27
+          Hint = 'Kecualikan rerun otomatis akibat pengenceran (Auto-Dilution alat)'
+          Caption = 'Auto-Dilution'
+          IconCls = 'x-fas fa-tint'
+          TabOrder = 3
+          OnClick = btnMarkAutoDilutionClick
+        end
+        object btnMarkCitoBillable: TUniButton
+          Left = 695
+          Top = 8
+          Width = 212
           Height = 27
           Hint = 'Verifikasi order manual/CITO tanpa order SIMRS agar sah ditagihkan'
           Caption = 'Verifikasi CITO Billable'
           IconCls = 'x-fas fa-check-circle'
-          TabOrder = 3
+          TabOrder = 4
           OnClick = btnMarkCitoBillableClick
         end
         object btnMarkExclude: TUniButton
-          Left = 664
-          Top = 8
-          Width = 166
+          Left = 310
+          Top = 41
+          Width = 214
           Height = 27
           Hint = 'Keluarkan item ini dari perhitungan reportable & tagihan CPRR'
           Caption = 'Kecualikan Non-Billable'
           IconCls = 'x-fas fa-ban'
-          TabOrder = 4
+          TabOrder = 5
           OnClick = btnMarkExcludeClick
         end
         object btnClearAdj: TUniButton
-          Left = 838
-          Top = 8
-          Width = 142
+          Left = 532
+          Top = 41
+          Width = 184
           Height = 27
           Hint = 'Hapus penyesuaian manual pada baris terpilih'
           Caption = 'Reset Penyesuaian'
           IconCls = 'x-fas fa-eraser'
-          TabOrder = 5
+          TabOrder = 6
           OnClick = btnClearAdjClick
         end
       end
       object grdAudit: TUniDBGrid
         Left = 0
-        Top = 42
+        Top = 76
         Width = 1152
-        Height = 420
+        Height = 386
         Hint = ''
         DataSource = dsAudit
         Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
         ReadOnly = True
-        WebOptions.Paged = False
-        WebOptions.FetchAll = True
+        WebOptions.Paged = True
+        WebOptions.PageSize = 50
+        WebOptions.FetchAll = False
         LoadMask.Message = 'Loading data...'
         EnableColumnHide = False
         Align = alClient
@@ -742,6 +824,11 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             FieldName = 'instrument_name'
             Title.Caption = 'Alat / Instrumen'
             Width = 140
+          end
+          item
+            FieldName = 'module_id'
+            Title.Caption = 'Modul'
+            Width = 115
           end
           item
             FieldName = 'ext_sample_id'
@@ -779,6 +866,18 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             Width = 70
           end
           item
+            FieldName = 'dilution_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Dilusi'
+            Width = 54
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'reagent_lot'
+            Title.Caption = 'Lot Reagen'
+            Width = 92
+          end
+          item
             FieldName = 'jum'
             Title.Alignment = taRightJustify
             Title.Caption = 'Terpakai'
@@ -793,6 +892,21 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             Alignment = taRightJustify
           end
           item
+            FieldName = 'order_origin'
+            Title.Caption = 'Asal'
+            Width = 62
+          end
+          item
+            FieldName = 'register_user'
+            Title.Caption = 'User Inf'
+            Width = 78
+          end
+          item
+            FieldName = 'rack_info'
+            Title.Caption = 'Rak:Pos'
+            Width = 72
+          end
+          item
             FieldName = 'adjustment_type'
             Title.Caption = 'Penyesuaian'
             Width = 140
@@ -801,6 +915,195 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
             FieldName = 'adjustment_reason'
             Title.Caption = 'Alasan Audit'
             Width = 180
+          end>
+      end
+    end
+    object tsQcCal: TUniTabSheet
+      Hint = ''
+      Caption = 'QC, Kalibrasi & Botol Reagen'
+      object grdQcCal: TUniDBGrid
+        Left = 0
+        Top = 0
+        Width = 1152
+        Height = 462
+        Hint = ''
+        DataSource = dsQcCal
+        Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
+        ReadOnly = True
+        WebOptions.Paged = True
+        WebOptions.PageSize = 50
+        WebOptions.FetchAll = False
+        LoadMask.Message = 'Loading data...'
+        EnableColumnHide = False
+        Align = alClient
+        TabOrder = 0
+        Columns = <
+          item
+            FieldName = 'group_name'
+            Title.Caption = 'Group / Vendor'
+            Width = 145
+          end
+          item
+            FieldName = 'instrument_name'
+            Title.Caption = 'Alat / Instrumen'
+            Width = 125
+          end
+          item
+            FieldName = 'module_id'
+            Title.Caption = 'Modul'
+            Width = 115
+          end
+          item
+            FieldName = 'r_tests'
+            Title.Caption = 'Kode Inf'
+            Width = 72
+          end
+          item
+            FieldName = 'test_name'
+            Title.Caption = 'Nama Test'
+            Width = 145
+          end
+          item
+            FieldName = 'reagent_name'
+            Title.Caption = 'Reagen'
+            Width = 140
+          end
+          item
+            FieldName = 'qc_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'QC Runs'
+            Width = 68
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'cal_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Kalibrasi'
+            Width = 68
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'total_qc_cal_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Total QC+Cal'
+            Width = 82
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'manual_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Manual'
+            Width = 58
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'alarm_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Alarm'
+            Width = 56
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'control_names'
+            Title.Caption = 'Material Kontrol'
+            Width = 135
+          end
+          item
+            FieldName = 'bottles_loaded'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Botol Pasang'
+            Width = 78
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'bottles_discarded'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Botol Habis'
+            Width = 74
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'lot_numbers'
+            Title.Caption = 'Lot Reagen'
+            Width = 150
+          end
+          item
+            FieldName = 'tests_per_bottle'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Tes/Btl'
+            Width = 64
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'patient_runs'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Run Pasien'
+            Width = 78
+            Alignment = taRightJustify
+          end
+          item
+            FieldName = 'reagent_yield_pct'
+            Title.Alignment = taRightJustify
+            Title.Caption = 'Yield %'
+            Width = 68
+            Alignment = taRightJustify
+          end>
+      end
+    end
+    object tsAuditLog: TUniTabSheet
+      Hint = ''
+      Caption = 'Log Audit CPRR (BPK/SPI)'
+      object grdAuditLog: TUniDBGrid
+        Left = 0
+        Top = 0
+        Width = 1152
+        Height = 462
+        Hint = ''
+        DataSource = dsAuditLog
+        Options = [dgTitles, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection]
+        ReadOnly = True
+        WebOptions.Paged = True
+        WebOptions.PageSize = 50
+        WebOptions.FetchAll = False
+        LoadMask.Message = 'Loading data...'
+        EnableColumnHide = False
+        Align = alClient
+        TabOrder = 0
+        Columns = <
+          item
+            FieldName = 'event_time'
+            Title.Caption = 'Waktu'
+            Width = 145
+          end
+          item
+            FieldName = 'action_type'
+            Title.Caption = 'Aksi'
+            Width = 155
+          end
+          item
+            FieldName = 'actor'
+            Title.Caption = 'User'
+            Width = 110
+          end
+          item
+            FieldName = 'group_code'
+            Title.Caption = 'Group'
+            Width = 95
+          end
+          item
+            FieldName = 'r_order_tests'
+            Title.Caption = 'OrderTest ID'
+            Width = 110
+          end
+          item
+            FieldName = 'ticket_ref'
+            Title.Caption = 'No. Tiket FSE'
+            Width = 115
+          end
+          item
+            FieldName = 'reason'
+            Title.Caption = 'Alasan / Catatan'
+            Width = 360
           end>
       end
     end
@@ -861,6 +1164,24 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
     DataSet = QAudit
     Left = 80
     Top = 368
+  end
+  object QQcCal: TFDQuery
+    Left = 24
+    Top = 424
+  end
+  object dsQcCal: TDataSource
+    DataSet = QQcCal
+    Left = 80
+    Top = 424
+  end
+  object QAuditLog: TFDQuery
+    Left = 144
+    Top = 312
+  end
+  object dsAuditLog: TDataSource
+    DataSet = QAuditLog
+    Left = 208
+    Top = 312
   end
   object QExec: TFDQuery
     Left = 144
