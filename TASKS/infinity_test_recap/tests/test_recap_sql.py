@@ -21,6 +21,12 @@ class FakeClient:
         window_rows_by_range: dict[tuple[str, str], list[tuple[object, ...]]] | None = None,
         explain_rows: list[tuple[object, ...]] | None = None,
         explain_error: Exception | None = None,
+        qc_controls_rows: list[tuple[object, ...]] | None = None,
+        qc_lots_rows: list[tuple[object, ...]] | None = None,
+        qc_results_rows: list[tuple[object, ...]] | None = None,
+        bottle_rows: list[tuple[object, ...]] | None = None,
+        module_rows: list[tuple[object, ...]] | None = None,
+        carryover_rows: list[tuple[object, ...]] | None = None,
     ) -> None:
         self.period_rows = period_rows or []
         self.test_rows = test_rows or []
@@ -37,6 +43,12 @@ class FakeClient:
         self.window_rows_by_range = window_rows_by_range
         self.explain_rows = explain_rows if explain_rows is not None else [("Read index IdxRegisterDate",)]
         self.explain_error = explain_error
+        self.qc_controls_rows = qc_controls_rows or []
+        self.qc_lots_rows = qc_lots_rows or []
+        self.qc_results_rows = qc_results_rows or []
+        self.bottle_rows = bottle_rows or []
+        self.module_rows = module_rows or []
+        self.carryover_rows = carryover_rows or []
         self.calls: list[tuple[str, list[object]]] = []
 
     def fetch_all(self, sql: str, params: tuple[object, ...] | list[object] = ()) -> list[tuple[object, ...]]:
@@ -53,10 +65,22 @@ class FakeClient:
             return self.test_rows
         if "SQLUser.tInstruments" in sql:
             return self.instrument_rows
+        if "SQLUser.tInstrumentModules" in sql:
+            return self.module_rows
         if "SQLUser.tTestVersions" in sql:
             return self.version_rows
         if "SQLUser.tconTestMapping" in sql:
             return self.instrument_test_rows
+        if "SQLUser.tqcControls" in sql:
+            return self.qc_controls_rows
+        if "SQLUser.tqcLots" in sql:
+            return self.qc_lots_rows
+        if "SQLUser.tqcResults" in sql:
+            return self.qc_results_rows
+        if "SQLUser.tqcBottles" in sql:
+            return self.bottle_rows
+        if len(param_list) == 4:
+            return self.carryover_rows
         if self.window_rows_by_range is not None and len(param_list) == 2:
             key = (str(param_list[0]), str(param_list[1]))
             return self.window_rows_by_range.get(key, [])
@@ -154,7 +178,7 @@ def test_fetch_merges_chunks_preserves_multi_instruments_work_units_and_manual_r
             ("SYSMEX||1", "XN-3000"),
         ],
     )
-    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=7))
+    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=7, recap_carryover_days=0))
 
     rows = repo.fetch_period_counts("202611")
 
@@ -307,7 +331,7 @@ def test_fetch_captures_validation_flags_and_sample_class_13_columns() -> None:
         test_rows=[("260107", "Glukosa")],
         version_rows=[("TV-1", "260107")],
     )
-    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=7))
+    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=7, recap_carryover_days=0))
     rows = repo.fetch_period_counts("202611")
     by_ot = {r.r_order_tests: r for r in rows}
 
@@ -323,3 +347,146 @@ def test_fetch_captures_validation_flags_and_sample_class_13_columns() -> None:
     assert by_ot["OT-11"].validated_runs == 0
     assert by_ot["OT-12"].sample_class == "QC"
     assert by_ot["OT-12"].val_date == "2026-11-03"
+
+
+def test_fetch_18_columns_enrichment_dot_exclusion_and_test_use() -> None:
+    client = FakeClient(
+        window_rows_by_range={
+            ("2026-11-01", "2026-12-01"): [
+                (
+                    "20261101001", "100", "260107", "TV-1", "OT-18",
+                    "572||1", "MU1", 2, 1, 1, date(2026, 11, 2), "DL", "20261101001",
+                    "572||1||c502-1-1", 1, 1, "LOT-R1-A", 1,
+                ),
+            ],
+        },
+        test_rows=[("260107", "Glukosa", 1), ("1101", "Darah Lengkap", 2)],
+        version_rows=[("TV-1", "260107")],
+    )
+    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=31))
+    sql, _ = repo.build_window_query(date(2026, 11, 1), date(2026, 11, 8))
+    assert "r.ValueResult <> '.'" in sql
+    assert "r.InstrumentModuleID" in sql
+    assert "r.ReagentLot1" in sql
+
+    rows = repo.fetch_period_counts("202611")
+    assert len(rows) == 1
+    assert rows[0].module_id == "572||1||c502-1-1"
+    assert rows[0].dilution_runs == 1
+    assert rows[0].manual_runs == 1
+    assert rows[0].reagent_lot == "LOT-R1-A"
+    assert rows[0].is_stat is True
+    assert repo.test_use_catalog == {"260107": 1, "1101": 2}
+
+
+def test_fetch_native_qc_cal_bottles_and_modules() -> None:
+    client = FakeClient(
+        test_rows=[("2100", "Albumin", 1), ("260201", "ISE Na", 1)],
+        version_rows=[("TV-1", "2100"), ("TV-2", "260201")],
+        qc_controls_rows=[("1", "PCCC1_001", "PCCC1"), ("4", "CFAS_001", "CFAS")],
+        qc_lots_rows=[("15", "LOT-15A"), ("94", "LOT-94B")],
+        qc_results_rows=[
+            ("572||1", "572||1||c502-1-1", "", 2100, False, 1, 4, 0, 1),
+            ("572||1", "572||1||ISE-1-1", "", 260201, True, 4, 2, 0, 0),
+        ],
+        bottle_rows=[
+            ("572||1", "572||1||c502-1-1", "2100", "2026-11-05 08:00:00", "2026-11-20 17:00:00", 15, 94),
+            ("572||1", "572||1||c502-1-1", "2100", "2026-10-25 08:00:00", "2026-11-04 12:00:00", 15, None),
+        ],
+        module_rows=[
+            ("572||1||c502-1-1", None, "c502-1-1", "c502-1-1", 572, 1),
+        ],
+    )
+    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=31))
+
+    mods = repo.fetch_instrument_modules()
+    assert len(mods) == 1
+    assert mods[0].instrument_id == "572||1"
+    assert mods[0].module_code == "c502-1-1"
+
+    qc_rows = repo.fetch_period_qc_cal("202611")
+    qc_call = next((sql, p) for sql, p in client.calls if "SQLUser.tqcResults" in sql)
+    assert "q.rTest IN (2100, 260201)" in qc_call[0]
+    assert qc_call[1] == ["20261101000000", "20261201000000"]
+    assert len(qc_rows) == 2
+    by_type = {r.run_type: r for r in qc_rows}
+    assert by_type["QC"].run_count == 4
+    assert by_type["QC"].alarm_runs == 1
+    assert by_type["QC"].control_name == "PCCC1"
+    assert by_type["CALIBRATOR"].run_count == 2
+    assert by_type["CALIBRATOR"].control_name == "CFAS"
+
+    bottles = repo.fetch_period_reagent_bottles("202611")
+    assert len(bottles) == 1
+    assert bottles[0].bottles_loaded == 1
+    assert bottles[0].bottles_discarded == 2
+    assert bottles[0].distinct_lots == 2
+    assert bottles[0].lot_numbers == "LOT-15A, LOT-94B"
+
+
+def test_carryover_captures_prev_month_registered_validated_in_current_period() -> None:
+    client = FakeClient(
+        window_rows_by_range={
+            ("2026-12-01", "2027-01-01"): [
+                ("20261201001", "200", "260107", "TV-1", "OT-200", "572||1", "MU1", 1, 1, 0, date(2026, 12, 1), None, "20261201001"),
+            ],
+        },
+        carryover_rows=[
+            ("20261130999", "199", "260107", "TV-1", "OT-199", "572||1", "MU1", 1, 1, 0, date(2026, 12, 1), None, "20261130999"),
+        ],
+        test_rows=[("260107", "Glukosa", 1)],
+        version_rows=[("TV-1", "260107")],
+    )
+    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=31, recap_carryover_days=14))
+    rows = repo.fetch_period_counts("202612")
+    by_ot = {r.r_order_tests: r for r in rows}
+
+    assert set(by_ot) == {"OT-200", "OT-199"}
+    assert by_ot["OT-199"].val_date == "2026-12-01"
+    carry_call = next((sql, p) for sql, p in client.calls if len(p) == 4)
+    assert "r.ValDate >= ?" in carry_call[0]
+    assert carry_call[1] == ["2026-11-17", "2026-12-01", "2026-12-01", "2027-01-01"]
+
+
+def test_fetch_24_columns_unregistered_no_patient_and_zero_extra_joins() -> None:
+    client = FakeClient(
+        window_rows_by_range={
+            ("2026-11-01", "2026-12-01"): [
+                (
+                    None, "900", "260101", "TV-1", "OT-UNREG",
+                    "800||6", "Nova A", 1, 0, 0, None, None, "000000270159",
+                    "800||6||M1", 0, 0, None, 0,
+                    0, None, None, "CSUSER", "0004", "1",
+                ),
+                (
+                    None, "901", "260101", "TV-1", "OT-LOC-KP",
+                    "800||3", "UWAM-3", 1, 1, 0, date(2026, 11, 25), None, "372611250002",
+                    "800||3||M1", 0, 0, None, 0,
+                    1, None, "KP", "SUAIF", "0005", None,
+                ),
+            ],
+        },
+        test_rows=[("260101", "pH", 1)],
+        version_rows=[("TV-1", "260101")],
+        instrument_rows=[("800||6", "Nova A"), ("800||3", "Sysmex UWAM-3")],
+    )
+    repo = InfinityRecapRepo(client, _settings(recap_chunk_days=31, recap_carryover_days=0))
+    win_sql, _ = repo.build_window_query(date(2026, 11, 1), date(2026, 12, 1))
+    carry_sql, _ = repo.build_carryover_query(date(2026, 10, 18), date(2026, 11, 1), date(2026, 12, 1))
+    for sql in (win_sql, carry_sql):
+        assert "o.rPatients" in sql
+        assert "r.RegisterUser" in sql
+        assert "r.RackNumber" in sql
+        assert "JOIN" in sql
+        assert "tPatients" not in sql
+
+    rows = repo.fetch_period_counts("202611")
+    by_ot = {r.r_order_tests: r for r in rows}
+    assert by_ot["OT-UNREG"].has_patient is False
+    assert by_ot["OT-UNREG"].host_id == ""
+    assert by_ot["OT-UNREG"].register_user == "CSUSER"
+    assert by_ot["OT-UNREG"].rack_info == "0004:1"
+    assert by_ot["OT-LOC-KP"].has_patient is True
+    assert by_ot["OT-LOC-KP"].order_origin == "KP"
+    assert by_ot["OT-LOC-KP"].register_user == "SUAIF"
+    assert by_ot["OT-LOC-KP"].rack_info == "0005"

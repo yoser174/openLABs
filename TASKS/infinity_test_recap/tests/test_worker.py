@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from infinity_test_recap.config import Settings
-from infinity_test_recap.models import RecapRow
+from infinity_test_recap.models import InstrumentModuleRow, QcCalRow, ReagentBottleRow, RecapRow
 from infinity_test_recap.workers.recap_worker import RecapWorker
 
 
@@ -13,10 +13,24 @@ class FakeInfinityRepo:
         self.last_skipped = skipped
         self.calls: list[str] = []
         self.instrument_catalog = {"572||1": "Cobas 1"}
+        self.test_catalog = {"260107": "Glukosa"}
+        self.test_use_catalog = {"260107": 1}
+        self.qc_cal_rows: list[QcCalRow] = []
+        self.bottle_rows: list[ReagentBottleRow] = []
+        self.module_rows: list[InstrumentModuleRow] = []
 
     def fetch_period_counts(self, periode: str) -> list[RecapRow]:
         self.calls.append(periode)
         return self.rows
+
+    def fetch_period_qc_cal(self, periode: str) -> list[QcCalRow]:
+        return list(self.qc_cal_rows)
+
+    def fetch_period_reagent_bottles(self, periode: str) -> list[ReagentBottleRow]:
+        return list(self.bottle_rows)
+
+    def fetch_instrument_modules(self) -> list[InstrumentModuleRow]:
+        return list(self.module_rows)
 
 
 class FakeOpenLabRepo:
@@ -24,15 +38,35 @@ class FakeOpenLabRepo:
         self.calls: list[tuple[str, int, bool]] = []
         self.instrument_calls: list[tuple[dict[str, str], list[str]]] = []
         self.workunit_calls: list[list[tuple[str, str]]] = []
+        self.qc_cal_calls: list[tuple[str, int]] = []
+        self.bottle_calls: list[tuple[str, int]] = []
+        self.module_calls: list[int] = []
+        self.test_use_calls: list[dict[str, int]] = []
 
     def upsert_instruments(self, instruments: dict[str, str], seen_ids: list[str] = ()) -> int:
         self.instrument_calls.append((dict(instruments), list(seen_ids)))
         return len(instruments)
 
+    def upsert_instrument_modules(self, modules: list[InstrumentModuleRow]) -> int:
+        self.module_calls.append(len(modules))
+        return len(modules)
+
+    def sync_test_uses(self, test_uses: dict[str, int], test_names: dict[str, str] = ()) -> int:
+        self.test_use_calls.append(dict(test_uses))
+        return len(test_uses)
+
     def upsert_work_units(self, work_units: list[tuple[str, str]]) -> int:
         pairs = list(work_units)
         self.workunit_calls.append(pairs)
         return len(pairs)
+
+    def upsert_qc_cal_period(self, periode: str, rows: list[QcCalRow], **kwargs) -> tuple[int, int, int]:
+        self.qc_cal_calls.append((periode, len(rows)))
+        return len(rows), 0, 0
+
+    def upsert_reagent_bottles_period(self, periode: str, rows: list[ReagentBottleRow], **kwargs) -> tuple[int, int, int]:
+        self.bottle_calls.append((periode, len(rows)))
+        return len(rows), 0, 0
 
     def upsert_period(
         self,
@@ -117,3 +151,28 @@ def test_write_syncs_work_units_when_present() -> None:
     assert openlab.workunit_calls == [
         [("Instr.: 6 N. Serie.: MU1#c502#1#1", "572||1")]
     ]
+
+
+def test_worker_syncs_native_qc_cal_bottles_and_modules() -> None:
+    infinity = FakeInfinityRepo([_row()])
+    infinity.module_rows = [InstrumentModuleRow("572||1||c502-1-1", "572||1", "c502-1-1", "c502")]
+    infinity.qc_cal_rows = [
+        QcCalRow("202611", "572||1", "572||1||c502-1-1", "", "260107", "QC", "PCCC1", 5),
+        QcCalRow("202611", "572||1", "572||1||c502-1-1", "", "260107", "CALIBRATOR", "CFAS", 2),
+    ]
+    infinity.bottle_rows = [
+        ReagentBottleRow("202611", "572||1", "572||1||c502-1-1", "260107", 2, 1, 1, "LOT-A")
+    ]
+    openlab = FakeOpenLabRepo()
+    worker = RecapWorker(_settings(), infinity, openlab)
+
+    stats = worker.run_period("202611", dry_run=False)
+
+    assert stats.qc_cal_fetched == 2
+    assert stats.qc_runs_total == 5
+    assert stats.cal_runs_total == 2
+    assert stats.bottles_fetched == 1
+    assert openlab.module_calls == [1]
+    assert openlab.test_use_calls == [{"260107": 1}]
+    assert openlab.qc_cal_calls == [("202611", 2)]
+    assert openlab.bottle_calls == [("202611", 1)]

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kinerja-dokter-pk"
+version = "0.1.0"
+description = "High-performance strictly read-only Cobas Infinity -> OpenLab PostgreSQL (lis.tlyn_hsl_lab) doctor validation sync"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyodbc>=5.1",
+    "sqlalchemy>=2.0",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+kinerja-dokter-pk = "kinerja_dokter_pk.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kinerja_dokter_pk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

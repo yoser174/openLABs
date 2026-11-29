@@ -1,4 +1,4 @@
-"""Orchestrates one Infinity aggregate fetch + PostgreSQL merge per period."""
+"""Orchestrates one Infinity aggregate + native QC/Cal + bottle fetch and PostgreSQL merge per period."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import structlog
 from infinity_test_recap.config import Settings
 from infinity_test_recap.db.infinity_recap_repo import InfinityRecapRepo
 from infinity_test_recap.db.openlab_recap_repo import OpenLabRecapRepo
-from infinity_test_recap.models import RecapRow
+from infinity_test_recap.models import QcCalRow, ReagentBottleRow, RecapRow
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +24,10 @@ class RecapPeriodStats:
     updated: int
     deleted: int
     elapsed_ms: float
+    qc_cal_fetched: int = 0
+    qc_runs_total: int = 0
+    cal_runs_total: int = 0
+    bottles_fetched: int = 0
 
 
 class RecapWorker:
@@ -40,6 +44,9 @@ class RecapWorker:
         self._openlab = openlab_repo
         self._log = structlog.get_logger("recap_worker")
         self.last_rows: list[RecapRow] = []
+        self.last_qc_cal_rows: list[QcCalRow] = []
+        self.last_bottle_rows: list[ReagentBottleRow] = []
+        self._modules_synced = False
 
     def run_period(self, periode: str, *, dry_run: bool = False) -> RecapPeriodStats:
         """Fetch one period and (unless ``dry_run``) upsert + prune it atomically."""
@@ -47,6 +54,34 @@ class RecapWorker:
         rows = self._infinity.fetch_period_counts(periode)
         skipped = self._infinity.last_skipped
         self.last_rows = rows
+
+        qc_cal_rows: list[QcCalRow] = []
+        if getattr(self._settings, "recap_sync_qc_cal", True) and hasattr(
+            self._infinity, "fetch_period_qc_cal"
+        ):
+            try:
+                qc_cal_rows = self._infinity.fetch_period_qc_cal(periode)
+            except Exception as exc:
+                self._log.warning(
+                    "Native QC/Calibration sync failed; continuing patient recap",
+                    periode=periode,
+                    error=str(exc),
+                )
+        self.last_qc_cal_rows = qc_cal_rows
+
+        bottle_rows: list[ReagentBottleRow] = []
+        if getattr(self._settings, "recap_sync_bottles", True) and hasattr(
+            self._infinity, "fetch_period_reagent_bottles"
+        ):
+            try:
+                bottle_rows = self._infinity.fetch_period_reagent_bottles(periode)
+            except Exception as exc:
+                self._log.warning(
+                    "Reagent bottle tracking sync failed; continuing recap",
+                    periode=periode,
+                    error=str(exc),
+                )
+        self.last_bottle_rows = bottle_rows
 
         inserted = updated = deleted = 0
         if not dry_run:
@@ -63,6 +98,20 @@ class RecapWorker:
                 seen_inst_ids = [r.instrument_id for r in rows if r.instrument_id]
                 if inst_catalog or seen_inst_ids:
                     self._openlab.upsert_instruments(inst_catalog, seen_inst_ids)
+
+            if (
+                not self._modules_synced
+                and hasattr(self._infinity, "fetch_instrument_modules")
+                and hasattr(self._openlab, "upsert_instrument_modules")
+            ):
+                try:
+                    modules = self._infinity.fetch_instrument_modules()
+                    if modules:
+                        self._openlab.upsert_instrument_modules(modules)
+                    self._modules_synced = True
+                except Exception as exc:
+                    self._log.warning("Could not sync instrument modules", error=str(exc))
+
             if hasattr(self._openlab, "upsert_instrument_test_mappings"):
                 inst_test_pairs = list(getattr(self._infinity, "instrument_test_mappings", ()))
                 inst_test_pairs.extend(
@@ -73,10 +122,23 @@ class RecapWorker:
                         inst_test_pairs,
                         getattr(self._infinity, "test_catalog", {}),
                     )
+
+            if hasattr(self._openlab, "sync_test_uses"):
+                use_catalog = getattr(self._infinity, "test_use_catalog", {})
+                if use_catalog:
+                    try:
+                        self._openlab.sync_test_uses(
+                            use_catalog,
+                            getattr(self._infinity, "test_catalog", {}),
+                        )
+                    except Exception as exc:
+                        self._log.warning("Could not sync tTests.Use metadata", error=str(exc))
+
             if hasattr(self._openlab, "upsert_work_units"):
                 wu_pairs = [(r.work_unit, r.instrument_id) for r in rows if r.work_unit]
                 if wu_pairs:
                     self._openlab.upsert_work_units(wu_pairs)
+
             inserted, updated, deleted = self._openlab.upsert_period(
                 periode,
                 rows,
@@ -84,6 +146,24 @@ class RecapWorker:
                 force_locked=self._settings.recap_force_locked,
             )
 
+            if qc_cal_rows and hasattr(self._openlab, "upsert_qc_cal_period"):
+                self._openlab.upsert_qc_cal_period(
+                    periode,
+                    qc_cal_rows,
+                    allow_prune=True,
+                    force_locked=self._settings.recap_force_locked,
+                )
+
+            if bottle_rows and hasattr(self._openlab, "upsert_reagent_bottles_period"):
+                self._openlab.upsert_reagent_bottles_period(
+                    periode,
+                    bottle_rows,
+                    allow_prune=True,
+                    force_locked=self._settings.recap_force_locked,
+                )
+
+        qc_runs_total = sum(r.run_count for r in qc_cal_rows if r.run_type == "QC")
+        cal_runs_total = sum(r.run_count for r in qc_cal_rows if r.run_type == "CALIBRATOR")
         elapsed_ms = (time.perf_counter() - started_at) * 1000.0
         stats = RecapPeriodStats(
             periode=periode,
@@ -93,6 +173,10 @@ class RecapWorker:
             updated=updated,
             deleted=deleted,
             elapsed_ms=elapsed_ms,
+            qc_cal_fetched=len(qc_cal_rows),
+            qc_runs_total=qc_runs_total,
+            cal_runs_total=cal_runs_total,
+            bottles_fetched=len(bottle_rows),
         )
         self._log.info(
             "Recap period completed",
@@ -102,6 +186,10 @@ class RecapWorker:
             inserted=stats.inserted,
             updated=stats.updated,
             deleted=stats.deleted,
+            qc_cal_fetched=stats.qc_cal_fetched,
+            qc_runs=stats.qc_runs_total,
+            cal_runs=stats.cal_runs_total,
+            bottles_fetched=stats.bottles_fetched,
             elapsed_ms=round(elapsed_ms, 1),
             dry_run=dry_run,
         )

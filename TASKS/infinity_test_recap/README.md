@@ -54,6 +54,9 @@ uv run infinity-test-recap check --connect
 uv run infinity-test-recap inspect-indexes
 uv run infinity-test-recap explain --period 202611
 
+# Analisis skema tabel QC, Kalibrasi, Reagen, Rerun/Alarm di Infinity (read-only -> .md & .json)
+uv run infinity-test-recap inspect-schema --samples 2
+
 # Uji baca Infinity saja, tanpa menulis PostgreSQL
 uv run infinity-test-recap recap --period 202611 --dry-run
 

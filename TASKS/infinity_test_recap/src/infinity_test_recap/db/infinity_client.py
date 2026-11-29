@@ -324,13 +324,13 @@ class InfinityReadOnlyClient:
         self._conn = conn
         return conn
 
-    def _execute_with_mode(
+    def _execute_with_mode_and_columns(
         self,
         conn: Any,
         mode: ParamMode,
         sql: str,
         params: Sequence[object],
-    ) -> list[tuple[Any, ...]]:
+    ) -> tuple[list[str], list[tuple[Any, ...]]]:
         cursor = conn.cursor()
         try:
             if not params:
@@ -346,43 +346,48 @@ class InfinityReadOnlyClient:
                 cursor.execute(sql, tuple(params))
             else:
                 cursor.execute(sql, tuple(params))
+            columns = [str(col[0]) for col in (getattr(cursor, "description", None) or ())]
             rows = cursor.fetchall()
-            return [tuple(r) for r in rows]
+            return columns, [tuple(r) for r in rows]
         finally:
             try:
                 cursor.close()
             except Exception:
                 pass
 
-    def fetch_all(self, sql: str, params: Sequence[object] = ()) -> list[tuple[Any, ...]]:
-        """Execute a strictly read-only ``SELECT`` query and return fetched tuples."""
+    def fetch_with_columns(
+        self, sql: str, params: Sequence[object] = ()
+    ) -> tuple[list[str], list[tuple[Any, ...]]]:
+        """Execute a strictly read-only ``SELECT`` query and return ``(columns, rows)``."""
         assert_readonly_sql(sql)
         conn = self._ensure_connection()
 
         if not params or self._resolved_param_mode != "auto":
             try:
-                return self._execute_with_mode(conn, self._resolved_param_mode, sql, params)
+                return self._execute_with_mode_and_columns(
+                    conn, self._resolved_param_mode, sql, params
+                )
             except Exception:
                 self.close()
                 raise
 
         try:
-            rows = self._execute_with_mode(conn, "odbc", sql, params)
+            cols, rows = self._execute_with_mode_and_columns(conn, "odbc", sql, params)
             if any(isinstance(p, str) for p in params):
                 self._resolved_param_mode = "odbc"
-            return rows
+            return cols, rows
         except Exception as exc:
             if not _is_bind_param_error(exc):
                 self.close()
                 raise
 
             try:
-                rows = self._execute_with_mode(conn, "varchar", sql, params)
+                cols, rows = self._execute_with_mode_and_columns(conn, "varchar", sql, params)
                 self._resolved_param_mode = "varchar"
                 self._log.info(
                     "ODBC SQLBindParameter HY004 detected; switched to ANSI SQL_VARCHAR binding"
                 )
-                return rows
+                return cols, rows
             except Exception as varchar_exc:
                 if not (
                     _is_bind_param_error(varchar_exc)
@@ -392,15 +397,20 @@ class InfinityReadOnlyClient:
                     raise
 
                 try:
-                    rows = self._execute_with_mode(conn, "inline", sql, params)
+                    cols, rows = self._execute_with_mode_and_columns(conn, "inline", sql, params)
                     self._resolved_param_mode = "inline"
                     self._log.warning(
                         "ODBC driver rejected SQLBindParameter (HY004); switched to read-only literal parameter binding"
                     )
-                    return rows
+                    return cols, rows
                 except Exception:
                     self.close()
                     raise
+
+    def fetch_all(self, sql: str, params: Sequence[object] = ()) -> list[tuple[Any, ...]]:
+        """Execute a strictly read-only ``SELECT`` query and return fetched tuples."""
+        _, rows = self.fetch_with_columns(sql, params)
+        return rows
 
     def ping(self) -> bool:
         """Verify read-only Infinity connectivity with ``SELECT 1``."""

@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     recap_patient_sample_prefixes: str = ""
     recap_qc_sample_patterns: str = "QC,CTRL,CONTROL,CAL,CALIB,CALIBRATOR,BLANK,STD,PME,EQA,DEMO"
     recap_force_locked: bool = False
+    recap_sync_qc_cal: bool = True
+    recap_sync_bottles: bool = True
+    recap_carryover_days: int = Field(default=14, ge=0, le=60)
 
     # --- Logging ---
     log_dir: Path = Path("logs")

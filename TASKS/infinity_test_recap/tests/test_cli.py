@@ -37,6 +37,69 @@ def test_parser_recap_periods_and_backfill() -> None:
     inspect_cmd = parser.parse_args(["inspect-indexes"])
     assert inspect_cmd.command == "inspect-indexes"
 
+    schema_default = parser.parse_args(["inspect-schema"])
+    assert schema_default.command == "inspect-schema"
+    assert schema_default.schema == "SQLUser"
+    assert schema_default.tables is None
+    assert schema_default.samples == 0
+    assert schema_default.no_probe is False
+    assert schema_default.list_all is False
+    assert schema_default.max_tables == 60
+
+    schema_custom = parser.parse_args(
+        [
+            "inspect-schema",
+            "--tables",
+            "tqcResults,tqcControls",
+            "--domains",
+            "qc,calibration",
+            "--samples",
+            "3",
+            "--no-probe",
+            "--list-all",
+            "--max-tables",
+            "25",
+            "--out-dir",
+            "out_reports",
+        ]
+    )
+    assert schema_custom.tables == "tqcResults,tqcControls"
+    assert schema_custom.domains == "qc,calibration"
+    assert schema_custom.samples == 3
+    assert schema_custom.no_probe is True
+    assert schema_custom.list_all is True
+    assert schema_custom.max_tables == 25
+    assert schema_custom.out_dir == Path("out_reports")
+
+    unreg_default = parser.parse_args(["inspect-unregistered"])
+    assert unreg_default.command == "inspect-unregistered"
+    assert unreg_default.schema == "SQLUser"
+    assert unreg_default.period is None
+    assert unreg_default.days == 30
+    assert unreg_default.samples == 30
+    assert unreg_default.trace_per_instrument == 15
+
+    unreg_custom = parser.parse_args(
+        [
+            "inspect-unregistered",
+            "--period",
+            "202611",
+            "--days",
+            "14",
+            "--samples",
+            "50",
+            "--trace-per-instrument",
+            "20",
+            "--out-dir",
+            "logs_unreg",
+        ]
+    )
+    assert unreg_custom.period == "202611"
+    assert unreg_custom.days == 14
+    assert unreg_custom.samples == 50
+    assert unreg_custom.trace_per_instrument == 20
+    assert unreg_custom.out_dir == Path("logs_unreg")
+
 
 def test_resolve_periods_explicit_comma_list_dedupes() -> None:
     parser = cli._build_parser()

@@ -80,3 +80,60 @@ def test_upsert_period_skips_when_locked_unless_forced(monkeypatch) -> None:
     monkeypatch.setattr(repo, "_is_period_locked", lambda conn, p: True)
 
     assert repo.upsert_period("202611", [_row("OT-1", 2)]) == (0, 0, 0)
+
+
+def test_dedupe_preserves_unregistered_fields_and_merge_uses_cte_one() -> None:
+    row = RecapRow(
+        periode="202611",
+        ext_sample_id=None,
+        r_orders="900",
+        r_order_tests="OT-UNREG",
+        r_tests="260101",
+        test_name="pH",
+        external_code=None,
+        jum=1,
+        instrument_id="800||7",
+        instrument_name="Nova B",
+        work_unit="",
+        has_patient=False,
+        host_id="",
+        order_origin="",
+        register_user="CSUSER",
+        rack_info="0004:1",
+    )
+    deduped = dedupe_rows([row])
+    assert len(deduped) == 1
+    assert deduped[0].has_patient is False
+    assert deduped[0].register_user == "CSUSER"
+    assert deduped[0].rack_info == "0004:1"
+
+    executed_sql: list[str] = []
+
+    class _FakeResult:
+        rowcount = 0
+
+        def one(self):
+            return (12, 3)
+
+    class _FakeConn:
+        def execute(self, stmt, params=None):
+            executed_sql.append(str(stmt))
+            return _FakeResult()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class _FakeEngine:
+        def begin(self):
+            return _FakeConn()
+
+    repo = OpenLabRecapRepo(_FakeEngine(), schema="lis")  # type: ignore[arg-type]
+    repo._is_period_locked = lambda conn, p: False  # type: ignore[method-assign]
+    assert repo.upsert_period("202611", [row]) == (12, 3, 0)
+    joined = "\n".join(executed_sql)
+    assert "CREATE INDEX ix_tmp_inf_recap_pk" in joined
+    assert "ANALYZE tmp_inf_recap" in joined
+    assert "WITH upserted AS" in joined

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openlab-backup"
+version = "0.1.0"
+description = "Automated OpenLABs backup: PostgreSQL dump + JasperReports Server export bundled into one zip"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+openlab-backup = "openlab_backup.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openlab_backup"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

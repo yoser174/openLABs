@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 import traceback
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Sequence
 
@@ -27,6 +29,18 @@ from infinity_test_recap.db.engines import create_openlab_engine
 from infinity_test_recap.db.infinity_client import InfinityReadOnlyClient
 from infinity_test_recap.db.infinity_recap_repo import InfinityRecapRepo
 from infinity_test_recap.db.openlab_recap_repo import OpenLabRecapRepo
+from infinity_test_recap.db.schema_inspector import (
+    ALL_DOMAINS,
+    DEFAULT_INSPECT_DOMAINS,
+    KNOWN_QC_TABLES,
+    InfinitySchemaInspector,
+    render_markdown,
+    report_to_dict,
+)
+from infinity_test_recap.db.unregistered_inspector import (
+    InfinityUnregisteredInspector,
+    render_unregistered_markdown,
+)
 from infinity_test_recap.logging_setup import configure_logging
 from infinity_test_recap.periods import (
     PeriodError,
@@ -154,6 +168,96 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="YYYYMM period to inspect (defaults to current month).",
     )
+
+    p_schema = subparsers.add_parser(
+        "inspect-schema",
+        help="Discover and analyze Cobas Infinity tables, columns, indexes, and CPRR readiness (read-only).",
+    )
+    p_schema.add_argument(
+        "--schema",
+        default="SQLUser",
+        help="Cobas Infinity schema to inspect (default: SQLUser).",
+    )
+    p_schema.add_argument(
+        "--tables",
+        default=None,
+        help="Comma-separated table names to inspect explicitly instead of auto-discovery.",
+    )
+    p_schema.add_argument(
+        "--domains",
+        default=",".join(DEFAULT_INSPECT_DOMAINS),
+        help=(
+            "Comma-separated domains to inspect when --tables is omitted "
+            f"(default: {','.join(DEFAULT_INSPECT_DOMAINS)})."
+        ),
+    )
+    p_schema.add_argument(
+        "--samples",
+        type=int,
+        default=0,
+        help="Fetch up to N sanitized preview rows on non-PII tables (default: 0).",
+    )
+    p_schema.add_argument(
+        "--no-probe",
+        action="store_true",
+        help="Skip TOP 1 data-existence probe (metadata only).",
+    )
+    p_schema.add_argument(
+        "--list-all",
+        action="store_true",
+        help="Include unmatched 'other' tables in the Markdown report.",
+    )
+    p_schema.add_argument(
+        "--max-tables",
+        type=int,
+        default=60,
+        help="Maximum number of prioritized tables to deep-inspect (default: 60).",
+    )
+    p_schema.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Output directory for infinity_schema_report.{md,json} (defaults to log_dir).",
+    )
+
+    p_unreg = subparsers.add_parser(
+        "inspect-unregistered",
+        help="Diagnose analyzer runs executed without a registered SIMRS order/Sample ID (read-only).",
+    )
+    p_unreg.add_argument(
+        "--schema",
+        default="SQLUser",
+        help="Cobas Infinity schema to inspect (default: SQLUser).",
+    )
+    p_unreg.add_argument(
+        "--period",
+        default=None,
+        help="Optional YYYYMM period window (overrides --days when provided).",
+    )
+    p_unreg.add_argument(
+        "--days",
+        type=int,
+        default=30,
+        help="Number of trailing days to inspect when --period is omitted (default: 30).",
+    )
+    p_unreg.add_argument(
+        "--samples",
+        type=int,
+        default=30,
+        help="Maximum sanitized operational sample rows per pathway (default: 30).",
+    )
+    p_unreg.add_argument(
+        "--trace-per-instrument",
+        type=int,
+        default=15,
+        help="Maximum bounded tconTraces rows sampled per instrument (default: 15).",
+    )
+    p_unreg.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Output directory for infinity_unregistered_report.{md,json} (defaults to log_dir).",
+    )
     return parser
 
 
@@ -273,6 +377,10 @@ def _cmd_recap(settings: Settings, args: argparse.Namespace) -> int:
             summary = ", ".join(f"{name}={cnt}" for name, cnt in inst_counts.most_common(10))
             extra = f" (+{len(inst_counts) - 10} alat lain)" if len(inst_counts) > 10 else ""
             print(f"    instruments ({len(inst_counts)}): {summary or '(none)'}{extra}")
+            print(
+                f"    qc_cal      : qc_runs={stats.qc_runs_total} cal_runs={stats.cal_runs_total} "
+                f"(rows={stats.qc_cal_fetched}) | bottles_rows={stats.bottles_fetched}"
+            )
     finally:
         infinity_client.close()
         if openlab_engine is not None:
@@ -439,6 +547,179 @@ def _cmd_explain(settings: Settings, period: str | None) -> int:
     return 0
 
 
+def _parse_csv_arg(value: str | None) -> list[str] | None:
+    if not value:
+        return None
+    items = [part.strip() for part in value.split(",") if part.strip()]
+    return items or None
+
+
+def _cmd_inspect_schema(settings: Settings, args: argparse.Namespace, base_dir: Path) -> int:
+    tables_arg = _parse_csv_arg(args.tables)
+    domains_arg = _parse_csv_arg(args.domains)
+    if domains_arg is not None:
+        unknown_domains = [d for d in domains_arg if d.lower() not in ALL_DOMAINS]
+        if unknown_domains:
+            print(
+                f"WARNING: Domain tidak dikenal diabaikan ({', '.join(unknown_domains)}); "
+                f"pilihan valid: {', '.join(ALL_DOMAINS)}"
+            )
+
+    inf_client = InfinityReadOnlyClient(
+        settings.resolved_infinity_connection_string(),
+        connect_timeout_sec=settings.infinity_connect_timeout_sec,
+        query_timeout_sec=settings.infinity_query_timeout_sec,
+        param_mode=settings.infinity_param_mode,
+    )
+    inspector = InfinitySchemaInspector(inf_client, settings)
+    try:
+        report = inspector.analyze(
+            schema=args.schema,
+            tables=tables_arg,
+            domains=domains_arg,
+            samples=max(int(args.samples), 0),
+            probe_data=not bool(args.no_probe),
+            max_tables=max(int(args.max_tables), 1),
+        )
+    finally:
+        inf_client.close()
+
+    out_dir = Path(args.out_dir) if args.out_dir is not None else settings.resolved_log_dir(base_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md_path = out_dir / "infinity_schema_report.md"
+    json_path = out_dir / "infinity_schema_report.json"
+
+    md_path.write_text(
+        render_markdown(report, include_other_tables=bool(args.list_all)),
+        encoding="utf-8",
+    )
+    json_path.write_text(
+        json.dumps(report_to_dict(report), indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    print("=== Infinity Schema Analysis (READ-ONLY) ===")
+    print(f"Infinity target: {report.target_summary}")
+    print(
+        f"Schema         : {report.schema} "
+        f"(total_tables={report.total_tables_in_schema}, inspected={len(report.inspected_tables)})"
+    )
+    domain_summary = ", ".join(
+        f"{dom}={len(report.tables_by_domain.get(dom, []))}" for dom in ALL_DOMAINS
+    )
+    print(f"Domains        : {domain_summary}")
+
+    inspected_by_lower = {t.table_name.lower(): t for t in report.inspected_tables}
+    print("Known QC tables:")
+    for qc_name in KNOWN_QC_TABLES:
+        tbl = inspected_by_lower.get(qc_name.lower())
+        if tbl is None:
+            print(f"  - {qc_name}: (not inspected)")
+        else:
+            status = (
+                "HAS DATA"
+                if tbl.has_data is True
+                else ("EMPTY" if tbl.has_data is False else (f"ERR: {tbl.probe_error}" if tbl.probe_error else "NO PROBE"))
+            )
+            print(f"  - {tbl.table_name}: cols={len(tbl.columns)} idxs={len(tbl.indexes)} status={status}")
+
+    extra_highlights = [
+        t
+        for t in report.inspected_tables
+        if t.domain in {"calibration", "reagent", "rerun_dilution_alarm"}
+    ]
+    if extra_highlights:
+        print("Calibration / Reagent / Rerun-Alarm discovered:")
+        for t in extra_highlights[:20]:
+            status = (
+                "HAS DATA"
+                if t.has_data is True
+                else ("EMPTY" if t.has_data is False else ("ERR" if t.probe_error else "NO PROBE"))
+            )
+            print(f"  - {t.table_name} [{t.domain}]: cols={len(t.columns)} status={status}")
+        if len(extra_highlights) > 20:
+            print(f"  ... (+{len(extra_highlights) - 20} lainnya di laporan)")
+
+    for warn in report.warnings:
+        print(f"WARNING        : {warn}")
+
+    print(f"Markdown report: {md_path.resolve()}")
+    print(f"JSON report    : {json_path.resolve()}")
+    return 0
+
+
+def _cmd_inspect_unregistered(
+    settings: Settings,
+    args: argparse.Namespace,
+    base_dir: Path,
+) -> int:
+    if args.period:
+        start_date, end_date = parse_period(args.period)
+    else:
+        days = max(int(args.days), 1)
+        end_date = date.today() + timedelta(days=1)
+        start_date = end_date - timedelta(days=days)
+
+    inf_client = InfinityReadOnlyClient(
+        settings.resolved_infinity_connection_string(),
+        connect_timeout_sec=settings.infinity_connect_timeout_sec,
+        query_timeout_sec=settings.infinity_query_timeout_sec,
+        param_mode=settings.infinity_param_mode,
+    )
+    inspector = InfinityUnregisteredInspector(inf_client, settings)
+    try:
+        report = inspector.inspect(
+            schema=args.schema,
+            start_date=start_date,
+            end_date=end_date,
+            samples=max(int(args.samples), 0),
+            trace_per_instrument=max(int(args.trace_per_instrument), 0),
+        )
+    finally:
+        inf_client.close()
+
+    out_dir = Path(args.out_dir) if args.out_dir is not None else settings.resolved_log_dir(base_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md_path = out_dir / "infinity_unregistered_report.md"
+    json_path = out_dir / "infinity_unregistered_report.json"
+
+    md_path.write_text(render_unregistered_markdown(report), encoding="utf-8")
+    json_path.write_text(
+        json.dumps(report.to_dict(), indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    total_runs = sum(r.total_runs for r in report.order_breakdown)
+    no_ext_runs = sum(r.total_runs for r in report.order_breakdown if not r.has_ext_sample_id)
+    no_demo_runs = sum(
+        r.total_runs
+        for r in report.order_breakdown
+        if (not r.with_demographics or not r.has_patient)
+    )
+
+    print("=== Infinity Unregistered Runs Diagnostic (READ-ONLY) ===")
+    print(f"Schema         : {report.schema}")
+    print(
+        f"Window         : {report.start_date} .. < {report.end_date} "
+        f"($HOROLOG {report.horolog_start} .. < {report.horolog_end})"
+    )
+    print(
+        f"Jalur A Runs   : total={total_runs}, no_ExtSampleID={no_ext_runs}, "
+        f"no_Demographics/Patient={no_demo_runs}, samples={len(report.unregistered_samples)}"
+    )
+    print(
+        f"Jalur B Traces : incidence_codes={len(report.incidence_summary)}, "
+        f"incidence_samples={len(report.incidence_samples)}, "
+        f"trace_patterns={len(report.trace_summary)}, "
+        f"working_conditions={len(report.working_conditions_rows)}"
+    )
+    for warn in report.warnings:
+        print(f"WARNING        : {warn}")
+    print(f"Markdown report: {md_path.resolve()}")
+    print(f"JSON report    : {json_path.resolve()}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint."""
     parser = _build_parser()
@@ -475,6 +756,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "explain":
             _configure_quiet_cli_logging()
             return _cmd_explain(settings, args.period)
+        if args.command == "inspect-schema":
+            _configure_quiet_cli_logging()
+            return _cmd_inspect_schema(settings, args, base_dir)
+        if args.command == "inspect-unregistered":
+            _configure_quiet_cli_logging()
+            return _cmd_inspect_unregistered(settings, args, base_dir)
     except PeriodError as exc:
         print(f"ERROR: {exc}")
         return 2

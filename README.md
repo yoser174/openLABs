@@ -183,6 +183,7 @@ JasperPassword=<password jasper>
 | `TASKS/hl7_bridge` | `HL7_` | Bridge order/batal SIMRS → Infinity & OpenLab |
 | `TASKS/infinity_results` | `INF_` | Stream hasil tervalidasi Infinity → `lis.result_detail` |
 | `TASKS/infinity_test_recap` | `RCP_` | Rekap jumlah test Infinity per periode → `lis.infinity_test_recap` |
+| `TASKS/backup_job` | `BAK_` | Backup harian: `pg_dump` + export JasperReports → satu bundle zip + retensi |
 
 Pola setup semua task:
 
