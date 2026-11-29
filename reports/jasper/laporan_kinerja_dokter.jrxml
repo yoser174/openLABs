@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="laporan_kinerja_dokter"
+              language="java"
+              pageWidth="842"
+              pageHeight="595"
+              orientation="Landscape"
+              whenNoDataType="AllSectionsNoDetail"
+              columnWidth="786"
+              leftMargin="28"
+              rightMargin="28"
+              topMargin="24"
+              bottomMargin="24"
+              uuid="8c1a4e6e-3f0a-4a4e-9d2b-6a7f1c2d3e40">
+
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="OpenLab PostgreSQL"/>
+	<property name="net.sf.jasperreports.export.xls.detect.cell.type" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.remove.empty.space.between.rows" value="true"/>
+	<property name="net.sf.jasperreports.export.xls.white.page.background" value="false"/>
+
+	<style name="BaseText" fontName="SansSerif" fontSize="8" forecolor="#1A2433"/>
+	<style name="ZebraRow" style="BaseText" mode="Opaque" backcolor="#FFFFFF">
+		<conditionalStyle>
+			<conditionExpression><![CDATA[$V{REPORT_COUNT} != null && $V{REPORT_COUNT}.intValue() % 2 == 0]]></conditionExpression>
+			<style mode="Opaque" backcolor="#F7FAFA"/>
+		</conditionalStyle>
+	</style>
+	<style name="NumRight" style="ZebraRow" hTextAlign="Right" vTextAlign="Middle"/>
+	<style name="NumCenter" style="ZebraRow" hTextAlign="Center" vTextAlign="Middle"/>
+
+	<parameter name="PARAM1" class="java.lang.String">
+		<defaultValueExpression><![CDATA["2021-01-01"]]></defaultValueExpression>
+	</parameter>
+	<parameter name="PARAM2" class="java.lang.String">
+		<defaultValueExpression><![CDATA["2022-01-01"]]></defaultValueExpression>
+	</parameter>
+	<parameter name="PARAM3" class="java.lang.String">
+		<defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+	</parameter>
+	<parameter name="PARAM4" class="java.lang.String">
+		<defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+	</parameter>
+	<parameter name="PARAM5" class="java.lang.String">
+		<defaultValueExpression><![CDATA["60"]]></defaultValueExpression>
+	</parameter>
+
+	<queryString language="SQL">
+		<![CDATA[
+SELECT k.total            AS kpi_total,
+       k.total_pk         AS kpi_total_pk,
+       k.total_mk         AS kpi_total_mk,
+       k.doctors          AS kpi_doctors,
+       k.median_tat       AS kpi_median_tat,
+       k.p90_tat          AS kpi_p90_tat,
+       k.on_time_pct      AS kpi_on_time_pct,
+       k.tat_coverage_pct AS kpi_coverage_pct,
+       k.prev_total       AS kpi_prev_total,
+       k.prev_median_tat  AS kpi_prev_median,
+       to_char($P{PARAM1}::timestamp, 'DD/MM/YYYY')                      AS kpi_from_label,
+       to_char($P{PARAM2}::timestamp - interval '1 day', 'DD/MM/YYYY')   AS kpi_to_label,
+       COALESCE(NULLIF(BTRIM($P{PARAM3}), ''), 'Semua divisi')          AS kpi_divisi_label,
+       COALESCE(NULLIF(BTRIM($P{PARAM4}), ''), 'Semua dokter')          AS kpi_dokter_label,
+       d.nm_pelaksana::varchar(64)   AS doc_nm_pelaksana,
+       d.divisi::varchar(2)          AS doc_divisi,
+       d.total                       AS doc_total,
+       d.total_pk                    AS doc_total_pk,
+       d.total_mk                    AS doc_total_mk,
+       d.active_days                 AS doc_active_days,
+       d.per_day                     AS doc_per_day,
+       d.median_tat                  AS doc_median_tat,
+       d.p90_tat                     AS doc_p90_tat,
+       d.on_time_pct                 AS doc_on_time_pct,
+       d.top_tindakan::varchar(240)  AS doc_top_tindakan
+FROM lis.fn_kinerja_kpi(
+       $P{PARAM1}::timestamp, $P{PARAM2}::timestamp,
+       COALESCE($P{PARAM3}, ''), COALESCE($P{PARAM4}, ''),
+       COALESCE(NULLIF($P{PARAM5}, '')::int, 60)) k
+LEFT JOIN LATERAL lis.fn_kinerja_by_doctor(
+       $P{PARAM1}::timestamp, $P{PARAM2}::timestamp,
+       COALESCE($P{PARAM3}, ''), COALESCE($P{PARAM4}, ''),
+       COALESCE(NULLIF($P{PARAM5}, '')::int, 60)) d ON TRUE
+ORDER BY d.total DESC NULLS LAST, d.nm_pelaksana
+		]]>
+	</queryString>
+
+	<field name="kpi_total" class="java.lang.Long"/>
+	<field name="kpi_total_pk" class="java.lang.Long"/>
+	<field name="kpi_total_mk" class="java.lang.Long"/>
+	<field name="kpi_doctors" class="java.lang.Long"/>
+	<field name="kpi_median_tat" class="java.math.BigDecimal"/>
+	<field name="kpi_p90_tat" class="java.math.BigDecimal"/>
+	<field name="kpi_on_time_pct" class="java.math.BigDecimal"/>
+	<field name="kpi_coverage_pct" class="java.math.BigDecimal"/>
+	<field name="kpi_prev_total" class="java.lang.Long"/>
+	<field name="kpi_prev_median" class="java.math.BigDecimal"/>
+	<field name="kpi_from_label" class="java.lang.String"/>
+	<field name="kpi_to_label" class="java.lang.String"/>
+	<field name="kpi_divisi_label" class="java.lang.String"/>
+	<field name="kpi_dokter_label" class="java.lang.String"/>
+	<field name="doc_nm_pelaksana" class="java.lang.String"/>
+	<field name="doc_divisi" class="java.lang.String"/>
+	<field name="doc_total" class="java.lang.Long"/>
+	<field name="doc_total_pk" class="java.lang.Long"/>
+	<field name="doc_total_mk" class="java.lang.Long"/>
+	<field name="doc_active_days" class="java.lang.Long"/>
+	<field name="doc_per_day" class="java.math.BigDecimal"/>
+	<field name="doc_median_tat" class="java.math.BigDecimal"/>
+	<field name="doc_p90_tat" class="java.math.BigDecimal"/>
+	<field name="doc_on_time_pct" class="java.math.BigDecimal"/>
+	<field name="doc_top_tindakan" class="java.lang.String"/>
+
+	<title>
+		<band height="86">
+			<line>
+				<reportElement x="0" y="0" width="786" height="1"/>
+			  <graphicElement>
+			    <pen lineWidth="0.5" lineColor="#4D7A7B"/>
+			  </graphicElement>
+			</line>
+			<staticText>
+				<reportElement x="0" y="6" width="500" height="22" forecolor="#1A2433"/>
+				<textElement verticalAlignment="Middle">
+					<font size="15" isBold="true"/>
+				</textElement>
+				<text><![CDATA[LAPORAN KINERJA DOKTER]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="0" y="28" width="500" height="14" forecolor="#5A6B7B"/>
+				<textElement verticalAlignment="Middle">
+					<font size="8"/>
+				</textElement>
+				<text><![CDATA[Validasi hasil PK & MK — sumber lis.tlyn_hsl_lab (Infinity)]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="520" y="6" width="266" height="14" forecolor="#2B3958"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Periode: " + $F{kpi_from_label} + " s.d. " + $F{kpi_to_label}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="520" y="21" width="266" height="13" forecolor="#5A6B7B"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Divisi: " + $F{kpi_divisi_label} + "   |   Dokter: " + $F{kpi_dokter_label}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="520" y="35" width="266" height="13" forecolor="#5A6B7B"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Dicetak: " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date())]]></textFieldExpression>
+			</textField>
+			<rectangle>
+				<reportElement x="0" y="52" width="786" height="32" backcolor="#EEF4F4"/>
+				<graphicElement>
+					<pen lineWidth="0.5" lineColor="#C2D6D6"/>
+				</graphicElement>
+			</rectangle>
+			<textField>
+				<reportElement x="8" y="53" width="330" height="30" forecolor="#1A2433"/>
+				<textElement verticalAlignment="Middle">
+					<font size="10" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Total validasi " + ($F{kpi_total} == null ? "0" : new java.text.DecimalFormat("#,##0").format($F{kpi_total})) +
+					"   |   PK " + ($F{kpi_total_pk} == null ? "0" : new java.text.DecimalFormat("#,##0").format($F{kpi_total_pk})) +
+					"   |   MK " + ($F{kpi_total_mk} == null ? "0" : new java.text.DecimalFormat("#,##0").format($F{kpi_total_mk}))]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="346" y="53" width="432" height="30" forecolor="#2B3958"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Dokter aktif " + ($F{kpi_doctors} == null ? "0" : new java.text.DecimalFormat("#,##0").format($F{kpi_doctors})) +
+					"   |   Median TAT " + ($F{kpi_median_tat} == null ? "-" : new java.text.DecimalFormat("#,##0.0").format($F{kpi_median_tat})) + " mnt" +
+					"   |   P90 " + ($F{kpi_p90_tat} == null ? "-" : new java.text.DecimalFormat("#,##0.0").format($F{kpi_p90_tat})) + " mnt" +
+					"   |   Tepat waktu " + ($F{kpi_on_time_pct} == null ? "-" : new java.text.DecimalFormat("#,##0.0").format($F{kpi_on_time_pct})) + "%" +
+					"   |   Cakupan TAT " + ($F{kpi_coverage_pct} == null ? "-" : new java.text.DecimalFormat("#,##0.0").format($F{kpi_coverage_pct})) + "%"]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+
+	<columnHeader>
+		<band height="18">
+			<rectangle>
+				<reportElement x="0" y="0" width="786" height="18" backcolor="#E8F1F1"/>
+				<graphicElement>
+					<pen lineWidth="0.5" lineColor="#C2D6D6"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="6" y="1" width="194" height="16"/>
+				<textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Dokter]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="200" y="1" width="26" height="16"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Div]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="226" y="1" width="52" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Total]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="278" y="1" width="48" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[PK]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="326" y="1" width="48" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[MK]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="374" y="1" width="42" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Hari]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="416" y="1" width="52" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Rata/hari]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="468" y="1" width="56" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Median TAT]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="524" y="1" width="52" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[P90 TAT]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="572" y="1" width="56" height="16"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Tepat %]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="640" y="1" width="146" height="16"/>
+				<textElement verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+				<text><![CDATA[Tindakan terbanyak]]></text>
+			</staticText>
+		</band>
+	</columnHeader>
+
+	<detail>
+		<band height="15">
+			<printWhenExpression><![CDATA[$F{doc_nm_pelaksana} != null]]></printWhenExpression>
+			<textField isBlankWhenNull="true">
+				<reportElement x="6" y="0" width="194" height="14" style="ZebraRow"/>
+				<textElement verticalAlignment="Middle"/>
+				<textFieldExpression><![CDATA[$F{doc_nm_pelaksana}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="200" y="0" width="26" height="14" style="NumCenter"/>
+				<textFieldExpression><![CDATA[$F{doc_divisi}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0">
+				<reportElement x="226" y="0" width="52" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_total}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0">
+				<reportElement x="278" y="0" width="48" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_total_pk}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0">
+				<reportElement x="326" y="0" width="48" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_total_mk}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0">
+				<reportElement x="374" y="0" width="42" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_active_days}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0.0">
+				<reportElement x="416" y="0" width="52" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_per_day}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0.0">
+				<reportElement x="468" y="0" width="56" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_median_tat}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0.0">
+				<reportElement x="524" y="0" width="52" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_p90_tat}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true" pattern="#,##0.0'%'">
+				<reportElement x="576" y="0" width="56" height="14" style="NumRight"/>
+				<textFieldExpression><![CDATA[$F{doc_on_time_pct}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="640" y="0" width="146" height="14" style="ZebraRow"/>
+				<textElement verticalAlignment="Middle"/>
+				<textFieldExpression><![CDATA[$F{doc_top_tindakan}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+
+	<pageFooter>
+		<band height="16">
+			<line>
+				<reportElement x="0" y="0" width="786" height="1"/>
+			  <graphicElement>
+			    <pen lineWidth="0.5" lineColor="#C2D6D6"/>
+			  </graphicElement>
+			</line>
+			<staticText>
+				<reportElement x="0" y="2" width="500" height="13" forecolor="#5A6B7B"/>
+				<textElement verticalAlignment="Middle">
+					<font size="7"/>
+				</textElement>
+				<text><![CDATA[OpenLABs — Laporan Kinerja Dokter (validasi hasil PK & MK)]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="686" y="2" width="100" height="13" forecolor="#5A6B7B"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Halaman " + $V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+
+	<summary>
+		<band height="26">
+			<line>
+				<reportElement x="0" y="2" width="786" height="1"/>
+			  <graphicElement>
+			    <pen lineWidth="0.5" lineColor="#4D7A7B"/>
+			  </graphicElement>
+			</line>
+			<textField>
+				<reportElement x="0" y="6" width="786" height="16" forecolor="#5A6B7B"/>
+				<textElement verticalAlignment="Middle">
+					<font size="7"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Periode pembanding (total validasi): " +
+					($F{kpi_prev_total} == null ? "tidak ada data" : new java.text.DecimalFormat("#,##0").format($F{kpi_prev_total})) +
+					($F{kpi_prev_median} == null ? "" : "   |   median TAT pembanding " + new java.text.DecimalFormat("#,##0.0").format($F{kpi_prev_median}) + " mnt") +
+					"   |   Klasifikasi divisi: master test (PK/MK) + override lis.kinerja_divisi_map"]]></textFieldExpression>
+			</textField>
+		</band>
+	</summary>
+
+</jasperReport>

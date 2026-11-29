@@ -97,10 +97,24 @@ SELECT
   k.est_excess_rerun_cost       AS kpi_est_excess_rerun_cost,
   k.est_total_billable_cost     AS kpi_est_total_billable_cost,
   k.qc_cal_runs                 AS kpi_qc_cal_runs,
+  k.qc_runs                     AS kpi_qc_runs,
+  k.cal_runs                    AS kpi_cal_runs,
+  k.bottles_loaded              AS kpi_bottles_loaded,
+  k.bottles_discarded           AS kpi_bottles_discarded,
   k.qc_cal_overhead_pct         AS kpi_qc_cal_overhead_pct,
   k.non_billable_excluded_runs  AS kpi_non_billable_excluded_runs,
   k.period_lock_status          AS kpi_period_lock_status,
   k.bar_number                  AS kpi_bar_number,
+  k.contract_no                 AS kpi_contract_no,
+  k.contract_period             AS kpi_contract_period,
+  k.ppn_mode                    AS kpi_ppn_mode,
+  k.ppn_pct                     AS kpi_ppn_pct,
+  k.est_ppn_amount              AS kpi_est_ppn_amount,
+  k.est_grand_total_cost        AS kpi_est_grand_total_cost,
+  k.monthly_min_volume          AS kpi_monthly_min_volume,
+  k.min_volume_shortfall        AS kpi_min_volume_shortfall,
+  k.snapshot_hash               AS kpi_snapshot_hash,
+  k.is_from_snapshot            AS kpi_is_from_snapshot,
   d.reagent_code,
   d.reagent_name,
   d.r_tests,
@@ -125,12 +139,12 @@ SELECT
   d.is_calculated,
   d.unit_cost,
   d.est_billable_cost
-FROM lis.fn_cprr_monthly_kpi(
+FROM lis.fn_cprr_monthly_kpi_effective(
   $P{PARAM1},
   COALESCE($P{PARAM5}, ''),
   COALESCE($P{PARAM4}, '')
 ) k
-LEFT JOIN lis.fn_cprr_monthly_detail(
+LEFT JOIN lis.fn_cprr_monthly_detail_effective(
   $P{PARAM1},
   COALESCE($P{PARAM2}, ''),
   COALESCE($P{PARAM3}, ''),
@@ -164,10 +178,24 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 	<field name="kpi_est_excess_rerun_cost" class="java.math.BigDecimal"/>
 	<field name="kpi_est_total_billable_cost" class="java.math.BigDecimal"/>
 	<field name="kpi_qc_cal_runs" class="java.lang.Long"/>
+	<field name="kpi_qc_runs" class="java.lang.Long"/>
+	<field name="kpi_cal_runs" class="java.lang.Long"/>
+	<field name="kpi_bottles_loaded" class="java.lang.Long"/>
+	<field name="kpi_bottles_discarded" class="java.lang.Long"/>
 	<field name="kpi_qc_cal_overhead_pct" class="java.math.BigDecimal"/>
 	<field name="kpi_non_billable_excluded_runs" class="java.lang.Long"/>
 	<field name="kpi_period_lock_status" class="java.lang.String"/>
 	<field name="kpi_bar_number" class="java.lang.String"/>
+	<field name="kpi_contract_no" class="java.lang.String"/>
+	<field name="kpi_contract_period" class="java.lang.String"/>
+	<field name="kpi_ppn_mode" class="java.lang.String"/>
+	<field name="kpi_ppn_pct" class="java.math.BigDecimal"/>
+	<field name="kpi_est_ppn_amount" class="java.math.BigDecimal"/>
+	<field name="kpi_est_grand_total_cost" class="java.math.BigDecimal"/>
+	<field name="kpi_monthly_min_volume" class="java.lang.Long"/>
+	<field name="kpi_min_volume_shortfall" class="java.lang.Long"/>
+	<field name="kpi_snapshot_hash" class="java.lang.String"/>
+	<field name="kpi_is_from_snapshot" class="java.lang.Boolean"/>
 	<field name="reagent_code" class="java.lang.String"/>
 	<field name="reagent_name" class="java.lang.String"/>
 	<field name="r_tests" class="java.lang.String"/>
@@ -341,7 +369,7 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 				<textElement verticalAlignment="Middle">
 					<font size="8.5"/>
 				</textElement>
-				<textFieldExpression><![CDATA["OpenLABs LIS  |  Periode: " + ($F{kpi_period_label} != null ? $F{kpi_period_label} : $P{PARAM1}) + "  |  BAR: " + ($F{kpi_bar_number} != null ? $F{kpi_bar_number} : "-") + " [" + ($F{kpi_period_lock_status} != null ? $F{kpi_period_lock_status} : "OPEN") + "]"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["OpenLABs LIS  |  Periode: " + ($F{kpi_period_label} != null ? $F{kpi_period_label} : $P{PARAM1}) + "  |  BAR: " + ($F{kpi_bar_number} != null ? $F{kpi_bar_number} : "-") + " [" + ($F{kpi_period_lock_status} != null ? $F{kpi_period_lock_status} : "OPEN") + (($F{kpi_is_from_snapshot} != null && $F{kpi_is_from_snapshot}.booleanValue()) ? "/FROZEN" : "") + "]" + (($F{kpi_contract_no} != null && !$F{kpi_contract_no}.trim().isEmpty()) ? ("  |  PKS: " + $F{kpi_contract_no}) : "")]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="530" y="7" width="244" height="15" forecolor="#FFFFFF" uuid="b1111111-1111-1111-1111-111111111105"/>
@@ -435,8 +463,8 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 			</textField>
 			<textField>
 				<reportElement x="485" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111116"/>
-				<textElement><font size="7"/></textElement>
-				<textFieldExpression><![CDATA[($F{kpi_est_total_billable_cost} != null && $F{kpi_est_total_billable_cost}.doubleValue() > 0.0) ? ("Rp " + new java.text.DecimalFormat("#,##0").format($F{kpi_est_total_billable_cost})) : ("Batas Bebas: " + ($F{kpi_rerun_threshold_pct} == null ? "5.00" : $F{kpi_rerun_threshold_pct}.toPlainString()) + "%")]]></textFieldExpression>
+				<textElement><font size="6.5"/></textElement>
+				<textFieldExpression><![CDATA[($F{kpi_est_grand_total_cost} != null && $F{kpi_est_grand_total_cost}.doubleValue() > 0.0) ? ("Grand: Rp " + new java.text.DecimalFormat("#,##0").format($F{kpi_est_grand_total_cost}) + " (" + ($F{kpi_ppn_mode} != null ? $F{kpi_ppn_mode} : "EXCLUDE_PPN") + ")") : ("Batas Bebas: " + ($F{kpi_rerun_threshold_pct} == null ? "5.00" : $F{kpi_rerun_threshold_pct}.toPlainString()) + "%")]]></textFieldExpression>
 			</textField>
 
 			<rectangle>
@@ -455,8 +483,8 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 			</textField>
 			<textField>
 				<reportElement x="644" y="94" width="134" height="16" forecolor="#5A6B7B" uuid="b2111111-1111-1111-1111-111111111120"/>
-				<textElement><font size="7"/></textElement>
-				<textFieldExpression><![CDATA["QC/Cal: " + ($F{kpi_qc_cal_runs} == null ? 0L : $F{kpi_qc_cal_runs}) + " (" + ($F{kpi_qc_cal_overhead_pct} == null ? "0.00" : $F{kpi_qc_cal_overhead_pct}.toPlainString()) + "%)"]]></textFieldExpression>
+				<textElement><font size="6.5"/></textElement>
+				<textFieldExpression><![CDATA["QC:" + ($F{kpi_qc_runs} == null ? 0L : $F{kpi_qc_runs}) + " Kal:" + ($F{kpi_cal_runs} == null ? 0L : $F{kpi_cal_runs}) + " (" + ($F{kpi_qc_cal_overhead_pct} == null ? "0.00" : $F{kpi_qc_cal_overhead_pct}.toPlainString()) + "%) Btl:" + ($F{kpi_bottles_loaded} == null ? 0L : $F{kpi_bottles_loaded}) + "/" + ($F{kpi_bottles_discarded} == null ? 0L : $F{kpi_bottles_discarded})]]></textFieldExpression>
 			</textField>
 		</band>
 	</title>
@@ -627,7 +655,7 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 			<textField>
 				<reportElement x="0" y="3" width="600" height="14" forecolor="#5A6B7B" uuid="e1111111-1111-1111-1111-111111111102"/>
 				<textElement verticalAlignment="Middle"><font size="7.5"/></textElement>
-				<textFieldExpression><![CDATA["OpenLABs Fair CPRR Reconciliation  |  BAR: " + ($F{kpi_bar_number} != null ? $F{kpi_bar_number} : "-") + "  |  Sumber: Infinity & SIMRS"]]></textFieldExpression>
+				<textFieldExpression><![CDATA["OpenLABs Fair CPRR Reconciliation  |  BAR: " + ($F{kpi_bar_number} != null ? $F{kpi_bar_number} : "-") + (($F{kpi_snapshot_hash} != null && !$F{kpi_snapshot_hash}.trim().isEmpty()) ? ("  |  Hash: " + $F{kpi_snapshot_hash}) : "") + "  |  Sumber: Infinity & SIMRS"]]></textFieldExpression>
 			</textField>
 			<textField>
 				<reportElement x="650" y="3" width="90" height="14" forecolor="#5A6B7B" uuid="e1111111-1111-1111-1111-111111111103"/>
@@ -690,15 +718,15 @@ ORDER BY d.reagent_name ASC NULLS LAST, d.total_runs DESC NULLS LAST, d.r_tests 
 				<textFieldExpression><![CDATA[$F{kpi_total_billable_tests} == null ? 0L : $F{kpi_total_billable_tests}]]></textFieldExpression>
 			</textField>
 
-			<!-- Formula Notes -->
+			<!-- Formula Notes & Legal KSO / Pool vs Per-Test Notice -->
 			<textField>
-				<reportElement x="0" y="32" width="330" height="72" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111110"/>
-				<textElement><font size="7"/></textElement>
-				<textFieldExpression><![CDATA["Standar Perhitungan Adil CPRR (Win-Win Formula):\n" +
-"- Reportable Billable = order pasien tervalidasi (ValStatus=1), non-kalkulasi, tidak dobel lintas bulan/modul.\n" +
-"- Rerun Dihitung = Total Rerun - Exempt Vendor/Auto-Dilution. % Ulang = (Rerun Dihitung / Reportable) x 100%.\n" +
-"- Excess Ditagihkan = MAX(0, Rerun Dihitung - Kuota Bebas " + ($F{kpi_rerun_threshold_pct} == null ? "5.00" : $F{kpi_rerun_threshold_pct}.toPlainString()) + "% x Reportable). Merah jika > batas.\n" +
-"- QC & Kalibrasi (" + ($F{kpi_qc_cal_runs} == null ? 0L : $F{kpi_qc_cal_runs}) + " runs / " + ($F{kpi_qc_cal_overhead_pct} == null ? "0.00" : $F{kpi_qc_cal_overhead_pct}.toPlainString()) + "%) tidak ditagih ke pasien."]]></textFieldExpression>
+				<reportElement x="0" y="30" width="340" height="84" forecolor="#5A6B7B" uuid="f1111111-1111-1111-1111-111111111110"/>
+				<textElement><font size="6.5"/></textElement>
+				<textFieldExpression><![CDATA["Standar Perhitungan Adil CPRR (KSO / BPK / SPI):\n" +
+"- Reportable = order pasien tervalidasi (ValStatus=1), non-kalkulasi, non-panel included, non-manual tanpa alat, anti double-bill.\n" +
+"- Excess Ditagihkan = MAX(0, Chargeable Rerun - Kuota " + ($F{kpi_rerun_threshold_pct} == null ? "5.00" : $F{kpi_rerun_threshold_pct}.toPlainString()) + "% x Reportable) dihitung pada POOL GROUP resmi BAR (selisih pembulatan per baris test diabaikan).\n" +
+"- PKS: " + ($F{kpi_contract_no} != null && !$F{kpi_contract_no}.trim().isEmpty() ? $F{kpi_contract_no} : "-") + " (" + ($F{kpi_contract_period} != null && !$F{kpi_contract_period}.trim().isEmpty() ? $F{kpi_contract_period} : "-") + ") | PPN: " + ($F{kpi_ppn_mode} != null ? $F{kpi_ppn_mode} : "EXCLUDE_PPN") + " " + ($F{kpi_ppn_pct} != null ? $F{kpi_ppn_pct}.toPlainString() : "11.00") + "% (Rp " + new java.text.DecimalFormat("#,##0").format($F{kpi_est_ppn_amount} == null ? java.math.BigDecimal.ZERO : $F{kpi_est_ppn_amount}) + ") | Grand: Rp " + new java.text.DecimalFormat("#,##0").format($F{kpi_est_grand_total_cost} == null ? java.math.BigDecimal.ZERO : $F{kpi_est_grand_total_cost}) + "\n" +
+"- Min.Vol: " + ($F{kpi_monthly_min_volume} == null ? 0L : $F{kpi_monthly_min_volume}) + " (Shortfall: " + ($F{kpi_min_volume_shortfall} == null ? 0L : $F{kpi_min_volume_shortfall}) + ") | QC (" + ($F{kpi_qc_runs} == null ? 0L : $F{kpi_qc_runs}) + ") & Kal (" + ($F{kpi_cal_runs} == null ? 0L : $F{kpi_cal_runs}) + ") = " + ($F{kpi_qc_cal_overhead_pct} == null ? "0.00" : $F{kpi_qc_cal_overhead_pct}.toPlainString()) + "% | Botol: " + ($F{kpi_bottles_loaded} == null ? 0L : $F{kpi_bottles_loaded}) + "/" + ($F{kpi_bottles_discarded} == null ? 0L : $F{kpi_bottles_discarded})]]></textFieldExpression>
 			</textField>
 
 			<!-- Bilateral Signature Block (3 Kolom: Admin LIS + Pihak RS + Pihak Vendor) -->
