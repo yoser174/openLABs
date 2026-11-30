@@ -62,7 +62,7 @@ SELECT k.total            AS kpi_total,
        to_char($P{PARAM2}::timestamp - interval '1 day', 'DD/MM/YYYY')   AS kpi_to_label,
        COALESCE(NULLIF(BTRIM($P{PARAM3}), ''), 'Semua divisi')          AS kpi_divisi_label,
        COALESCE(NULLIF(BTRIM($P{PARAM4}), ''), 'Semua dokter')          AS kpi_dokter_label,
-       d.nm_pelaksana::varchar(64)   AS doc_nm_pelaksana,
+       d.nm_pelaksana::varchar(150)  AS doc_nm_pelaksana,
        d.divisi::varchar(2)          AS doc_divisi,
        d.total                       AS doc_total,
        d.total_pk                    AS doc_total_pk,
@@ -252,7 +252,7 @@ ORDER BY d.total DESC NULLS LAST, d.nm_pelaksana
 	<detail>
 		<band height="15">
 			<printWhenExpression><![CDATA[$F{doc_nm_pelaksana} != null]]></printWhenExpression>
-			<textField isBlankWhenNull="true">
+			<textField isBlankWhenNull="true" isStretchWithOverflow="true">
 				<reportElement x="6" y="0" width="194" height="14" style="ZebraRow"/>
 				<textElement verticalAlignment="Middle"/>
 				<textFieldExpression><![CDATA[$F{doc_nm_pelaksana}]]></textFieldExpression>

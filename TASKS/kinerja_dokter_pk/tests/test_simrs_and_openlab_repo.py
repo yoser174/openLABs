@@ -209,9 +209,11 @@ def test_dedupe_and_atomic_openlab_upsert() -> None:
     assert state_params["next_id"] == 555
 
 
-def test_openlab_upsert_clips_values_to_column_widths() -> None:
-    long_name = "dr. Lidya Utami, Sp.PK, Subsp. H.K. (K)"
-    assert len(long_name) == 39
+def test_openlab_upsert_keeps_full_name_and_clips_at_150() -> None:
+    full_name = "dr. Lidya Utami, Sp.PK, Subsp. H.K. (Konsultan Patologi Klinik)"
+    assert 35 < len(full_name) <= 150
+    oversized = "dr. " + ("Nama Panjang " * 14)  # > 150 karakter
+    assert len(oversized) > 150
 
     executed: list[dict[str, object]] = []
 
@@ -242,16 +244,27 @@ def test_openlab_upsert_clips_values_to_column_widths() -> None:
         tgl_hasil=datetime(2026, 1, 1, 1, 6, 3),
         userid="ERMA",
         tgl_daftar=datetime(2026, 1, 1, 0, 41, 51),
-        nm_pelaksana=long_name,
+        nm_pelaksana=full_name,
+    )
+    row_over = KinerjaDokterRow(
+        no_pendaftaran="332601010007",
+        no_pendaftaran_lab="332601010007",
+        kd_tindakan_periksa="9044",
+        tgl_tindakan=datetime(2026, 1, 1, 0, 41, 51),
+        tgl_hasil=datetime(2026, 1, 1, 1, 6, 3),
+        userid="ERMA",
+        tgl_daftar=datetime(2026, 1, 1, 0, 41, 51),
+        nm_pelaksana=oversized,
     )
     repo = OpenLabKinerjaRepo(_Engine(), schema="lis")  # type: ignore[arg-type]
     repo.upsert_batch_and_advance_state(
-        [row],
+        [row, row_over],
         stream_name="kinerja_dokter_pk",
         next_ts=datetime(2026, 1, 1, 1, 6, 3),
         next_id=1,
     )
 
-    assert executed[0]["nm_pelaksanas"] == ["dr. Lidya Utami, Sp.PK, Subsp. H.K."]
-    assert len(executed[0]["nm_pelaksanas"][0]) == 35
-    assert executed[0]["no_pendaftarans"] == ["332601010006"]
+    assert executed[0]["nm_pelaksanas"] == [full_name, oversized[:150]]
+    assert len(executed[0]["nm_pelaksanas"][0]) == len(full_name)
+    assert len(executed[0]["nm_pelaksanas"][1]) == 150
+    assert executed[0]["no_pendaftarans"] == ["332601010006", "332601010007"]

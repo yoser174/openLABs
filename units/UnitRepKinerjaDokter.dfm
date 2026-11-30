@@ -311,7 +311,7 @@
           item
             FieldName = 'nm_pelaksana'
             Title.Caption = 'Dokter'
-            Width = 220
+            Width = 290
           end
           item
             FieldName = 'divisi'
@@ -498,7 +498,7 @@
           item
             FieldName = 'nm_pelaksana'
             Title.Caption = 'Dokter'
-            Width = 160
+            Width = 220
           end
           item
             FieldName = 'userid'

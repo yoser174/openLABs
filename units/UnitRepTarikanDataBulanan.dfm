@@ -339,7 +339,7 @@
           item
             FieldName = 'nm_pelaksana'
             Title.Caption = 'Dokter'
-            Width = 150
+            Width = 220
           end
           item
             FieldName = 'tgl_tindakan'

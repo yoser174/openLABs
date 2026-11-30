@@ -20,7 +20,7 @@ _TEXT_COLUMN_WIDTHS: dict[str, int] = {
     "no_pendaftaran_lab": 12,
     "kd_tindakan_periksa": 10,
     "userid": 100,
-    "nm_pelaksana": 35,
+    "nm_pelaksana": 150,
 }
 _WORKLIST_DT_FORMATS = (
     "%d/%m/%Y %H:%M:%S",
