@@ -18,6 +18,7 @@ Paket **Portable Edition (Windows 64-bit)** ini menyinkronkan data validasi dokt
 | `run_drain.bat` | Menguras semua batch tertunda hingga waktu sekarang lalu keluar. |
 | `run.bat` | Menjalankan service/daemon secara langsung di terminal (mengikuti `KDP_SCHEDULE_MODE`). |
 | `status.bat` | Menampilkan posisi *watermark* terakhir, jumlah baris tersinkron, dan error terakhir (jika ada). |
+| `verify_gap.bat` | **Read-only**: mengukur selisih hasil (default glukometer `ExtTestID=1997`) di Cobas Infinity vs `lis.tlyn_hsl_lab` untuk 1 bulan, termasuk baris yang dilewati karena *sample prefix* dikecualikan. Tidak menulis apa pun. |
 | `set_watermark.bat` | Mengubah posisi *watermark* secara manual (misalnya `--ts 20260101000000`). |
 | `install_nssm_service.bat` | Memasang aplikasi sebagai **Windows Service** (`OpenLabKinerjaDokterPK`) menggunakan NSSM. |
 | `uninstall_nssm_service.bat` | Menghentikan dan menghapus Windows Service `OpenLabKinerjaDokterPK`. |
@@ -87,6 +88,24 @@ Aplikasi sudah mendukung penarikan historis cepat dengan jendela tanggal terinde
 > **Tip:** Sangat disarankan menjalankan `backfill_ytd.bat` **satu kali sebelum** menyalakan Windows Service rutin tengah malam, agar seluruh data tahun berjalan sudah lengkap terlebih dahulu.
 
 Backfill berjalan **per stream**: stream PK (`kinerja_dokter_pk`) dikuras lebih dulu, lalu stream MK (`kinerja_dokter_mk`) bila diaktifkan. Setiap stream punya *watermark* sendiri di tabel `lis.kinerja_dokter_pk_state`, jadi salah satu stream boleh di-reset/diulang tanpa mengganggu stream lain. Output diawali label `[kinerja_dokter_pk]` / `[kinerja_dokter_mk]`.
+
+---
+
+## 4b. Verifikasi Gap Read-Only (tanpa menulis apa pun)
+
+Mengukur selisih hasil bulanan antara Cobas Infinity dan `lis.tlyn_hsl_lab`, sekaligus memisahkan baris yang dilewati karena *sample prefix* dikecualikan (`KDP_EXCLUDED_SAMPLE_PREFIXES`) atau karena syarat demographic (dokter 115 + req 123/124) tidak terpenuhi. Berguna sebelum menjalankan backfill koreksi.
+
+```bat
+verify_gap.bat --month 2026-11
+```
+
+- Fokus default glukometer `--test 1997`; pembanding default Excel `--excel-total 14497`, DB `--db-total 13192` (bisa diubah).
+- Semua statement melewati guard **read-only**: tidak ada INSERT/UPDATE/DELETE.
+- Output `[4b]` menampilkan sebaran `TS_TSDateTime` baris yang bisa direcover → dipakai menentukan batas `--to` backfill agar tidak menyeret data bulan berikutnya.
+- **Rekonsiliasi per kode pemeriksaan (`--all-tests`):** pecah sisa selisih bulanan per `ExtTestID` — membandingkan set kunci Infinity vs `tlyn_hsl_lab` untuk bulan tersebut, lalu menandai mana yang masih *missing*, berapa yang ada di `worklist_tindakan`, dan berapa yang TS-nya melewati *watermark*:
+  ```bat
+  verify_gap.bat --month 2026-11 --all-tests
+  ```
 
 ---
 

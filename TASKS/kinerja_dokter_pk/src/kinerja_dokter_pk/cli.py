@@ -36,6 +36,7 @@ from kinerja_dokter_pk.workers.sync_worker import (
     parse_end_bound,
     parse_watermark_value,
 )
+from kinerja_dokter_pk.verify_gap import measure_gap
 
 MIGRATION_FILENAME = "0030_kinerja_dokter_pk_sync.sql"
 
@@ -130,6 +131,21 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_wm.add_argument("--ts", required=True, help="Timestamp as YYYYMMDDHHMMSS or ISO format.")
     p_wm.add_argument("--id", type=int, default=0, help="Optional tiebreaker result ID (default: 0).")
+
+    p_vg = subparsers.add_parser(
+        "verify-gap",
+        help="Read-only Infinity measurement of the monthly glukometer gap vs tlyn_hsl_lab.",
+    )
+    p_vg.add_argument("--month", default="2026-11", help="Month to measure, YYYY-MM (default 2026-11).")
+    p_vg.add_argument("--test", type=int, default=1997, help="ExtTestID for glukometer (default 1997).")
+    p_vg.add_argument("--limit", type=int, default=100_000, help="Max result rows to pull for the focus test.")
+    p_vg.add_argument("--excel-total", type=int, default=14497, help="Reference total from Excel for --test.")
+    p_vg.add_argument("--db-total", type=int, default=13192, help="Reference total currently in tlyn_hsl_lab for --test.")
+    p_vg.add_argument(
+        "--all-tests",
+        action="store_true",
+        help="Also reconcile every ExtTestID for the month (Infinity vs tlyn) and split the gap.",
+    )
 
     return parser
 
@@ -410,6 +426,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "set-watermark":
             _configure_quiet_cli_logging()
             return _cmd_set_watermark(settings, args.ts, args.id)
+        if args.command == "verify-gap":
+            _configure_quiet_cli_logging()
+            return measure_gap(
+                settings,
+                month=args.month,
+                test_id=args.test,
+                limit=args.limit,
+                excel_total=args.excel_total,
+                db_total=args.db_total,
+                all_tests=bool(args.all_tests),
+            )
         if args.command == "run":
             configure_logging(settings, base_dir=base_dir)
             return _cmd_run(settings, once=bool(args.once), drain=bool(args.drain))

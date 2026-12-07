@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         _check(
             client,
             "1. tmicOrderTestsTS TS_TSDateTime sample (format check)",
-            "SELECT TOP 1 %NOLOCK TS_TSDateTime, ValDDate, ValDHour, ValDUser "
+            "SELECT %NOLOCK TOP 1 TS_TSDateTime, ValDDate, ValDHour, ValDUser "
             "FROM SQLUser.tmicOrderTestsTS WHERE TS_TSDateTime IS NOT NULL",
         )
         _check(
@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         _check(
             client,
             "5. Latest 5 MK validations with order/sample identifiers",
-            "SELECT TOP 5 %NOLOCK ts.TS_TSDateTime, ts.ValDDate, ts.ValDHour, ts.ValDUser, "
+            "SELECT %NOLOCK TOP 5 ts.TS_TSDateTime, ts.ValDDate, ts.ValDHour, ts.ValDUser, "
             "o.ExtSampleID, ot.ExtTestID "
             "FROM SQLUser.tmicOrderTestsTS ts "
             "INNER JOIN SQLUser.tOrderTests ot ON ot.ID1 = ts.rOrderTests "
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         _check(
             client,
             "7. MK test mix (top prefixes, to confirm 5xxx/7xxx/8xxx/9xxx/6000 assumption)",
-            "SELECT TOP 20 %NOLOCK t.TestID, COUNT(*) "
+            "SELECT %NOLOCK TOP 20 t.TestID, COUNT(*) "
             "FROM SQLUser.tmicOrderTestsTS ts "
             "INNER JOIN SQLUser.tOrderTests ot ON ot.ID1 = ts.rOrderTests "
             "INNER JOIN SQLUser.tTests t ON t.ID = ot.rTests "
