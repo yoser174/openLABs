@@ -29,7 +29,7 @@ type
     { Private declarations }
   public
     { Public declarations }
-    test_id: integer;
+    test_id: string;
     action: string;
   end;
 
@@ -48,11 +48,18 @@ begin
 end;
 
 procedure TfrmHargaEdit.btnSimpanClick(Sender: TObject);
+var
+  idCheck: Integer;
 begin
   if cbTipePasien.Text = '' then
   begin
     ShowMessage('Tipe pasien belum dipilih.');
     cbTipePasien.SetFocus;
+    exit;
+  end;
+  if not TryStrToInt(test_id, idCheck) then
+  begin
+    ShowMessage('Harga hanya dapat disimpan untuk test dengan ID numerik.');
     exit;
   end;
   if cmdExe.Active then

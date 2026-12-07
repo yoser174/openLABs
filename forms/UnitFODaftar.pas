@@ -532,7 +532,7 @@ begin
     frmFODaftar.QCheckTest.Active := False;
   frmFODaftar.QCheckTest.SQL.Text :=
     ' SELECT harga.id,COALESCE(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
-    + ' test_id = ' + QuotedStr(frmFODaftar.QTest.FieldByName('id').AsString) +
+    + ' test_id::text = ' + QuotedStr(frmFODaftar.QTest.FieldByName('id').AsString) +
     ' AND tipe_pasien.id = ' + tipe_pasien_id + '  AND urgency.id = 1';
 
   frmFODaftar.QCheckTest.Active := True;
@@ -1149,7 +1149,7 @@ begin
             QPTerakhirDtl.Active := False;
           QPTerakhirDtl.SQL.Text :=
             'select t.*,rt.flg_multi from test t left join ref_test rt on t.ref_test_id = rt.id where t.id = '
-            + QPTerakhir.FieldByName('test_id').AsString + ' ';
+            + QuotedStr(QPTerakhir.FieldByName('test_id').AsString) + ' ';
           QPTerakhirDtl.Active := True;
 
           // tambahkan ke grid
@@ -1162,8 +1162,8 @@ begin
           if QPTerakhirDtl.Active then
             QPTerakhirDtl.Active := False;
           QPTerakhirDtl.SQL.Text :=
-            'select * from harga where tipe_pasien_id = 1 and urgency_id = 1 and test_id = '
-            + QPTerakhir.FieldByName('test_id').AsString + ' ';
+            'select * from harga where tipe_pasien_id = 1 and urgency_id = 1 and test_id::text = '
+            + QuotedStr(QPTerakhir.FieldByName('test_id').AsString) + ' ';
           QPTerakhirDtl.Active := True;
 
           // tambahkan ke grid

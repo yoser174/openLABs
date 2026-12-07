@@ -332,7 +332,7 @@ begin
     frmPendaftaran.QCheckTest.Active := False;
   frmPendaftaran.QCheckTest.SQL.Text :=
     ' SELECT harga.id,COALESCE(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
-    + ' test_id = ' + QuotedStr(frmPendaftaran.QTest.FieldByName('id').AsString)
+    + ' test_id::text = ' + QuotedStr(frmPendaftaran.QTest.FieldByName('id').AsString)
     + ' AND tipe_pasien.nama = ' + QuotedStr(frmPendaftaran.cbTipePasien.Text) +
     ' AND urgency.nama = ' + QuotedStr(frmPendaftaran.cbCito.Text);
   frmPendaftaran.QCheckTest.Active := True;
@@ -409,7 +409,7 @@ begin
     if frmPendaftaran.QCheckTest.Active then
       frmPendaftaran.QCheckTest.Active := False;
     frmPendaftaran.QCheckTest.SQL.Text :=
-      ' select kode,nama from test where id in ( select induk_kode_id from test where ref_test_id = '
+      ' select kode,nama from test where id in ( select induk_kode_id::text from test where ref_test_id = '
       + IntToStr(iTmp) + '  ) ';
     frmPendaftaran.QCheckTest.Active := True;
 
@@ -478,7 +478,7 @@ begin
       frmPendaftaran.QCheckTest.Active := False;
     frmPendaftaran.QCheckTest.SQL.Text :=
       ' SELECT harga.id,COALESCE(harga.harga,0) harga FROM harga LEFT JOIN tipe_pasien ON harga.tipe_pasien_id = tipe_pasien.id LEFT JOIN urgency ON harga.urgency_id = urgency.id WHERE '
-      + ' test_id = ' + QuotedStr(frmPendaftaran.QTest.FieldByName('id')
+      + ' test_id::text = ' + QuotedStr(frmPendaftaran.QTest.FieldByName('id')
       .AsString) + ' AND tipe_pasien.nama = ' +
       QuotedStr(frmPendaftaran.cbTipePasien.Text) + ' AND urgency.nama = ' +
       QuotedStr(frmPendaftaran.cbCito.Text);
@@ -983,7 +983,7 @@ begin
             QPTerakhirDtl.Active := False;
           QPTerakhirDtl.SQL.Text :=
             'select t.*,rt.flg_multi from test t left join ref_test rt on t.ref_test_id = rt.id where t.id = '
-            + QPTerakhir.FieldByName('test_id').AsString + ' ';
+            + QuotedStr(QPTerakhir.FieldByName('test_id').AsString) + ' ';
           QPTerakhirDtl.Active := True;
 
           // tambahkan ke grid
@@ -998,8 +998,8 @@ begin
           QPTerakhirDtl.SQL.Text :=
             'select * from harga where tipe_pasien_id = ' +
             QTipePasien.FieldByName('id').AsString + ' and urgency_id = ' +
-            QCito.FieldByName('id').AsString + ' and test_id = ' +
-            QPTerakhir.FieldByName('test_id').AsString + ' ';
+            QCito.FieldByName('id').AsString + ' and test_id::text = ' +
+            QuotedStr(QPTerakhir.FieldByName('test_id').AsString) + ' ';
           QPTerakhirDtl.Active := True;
 
           // tambahkan ke grid

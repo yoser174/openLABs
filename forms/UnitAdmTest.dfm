@@ -626,15 +626,15 @@ object frmAdmTest: TfrmAdmTest
       'test_concurrents tc'
       'LEFT JOIN test t ON tc.child_test_id::text = t.id'
       'WHERE'
-      'tc.parent_test_id = :test_id')
+      'tc.parent_test_id::text = :test_id')
     Left = 353
     Top = 360
     ParamData = <
       item
         Name = 'TEST_ID'
-        DataType = ftInteger
+        DataType = ftString
         ParamType = ptInput
-        Value = 100
+        Value = '100'
       end>
   end
   object dsCon: TDataSource
@@ -654,16 +654,16 @@ object frmAdmTest: TfrmAdmTest
       'from nilai_normal nn'
       'left join satuan_umur su on su.id = nn.umur_satuan_id'
       'left join jenis_kelamin jk on jk.id = nn.jenis_kelamin_id'
-      'where nn.test_id = :test_id'
+      'where nn.test_id::text = :test_id'
       'order by priority')
     Left = 393
     Top = 368
     ParamData = <
       item
         Name = 'TEST_ID'
-        DataType = ftInteger
+        DataType = ftString
         ParamType = ptInput
-        Value = 100
+        Value = '100'
       end>
   end
   object dsNilaiNormal: TDataSource

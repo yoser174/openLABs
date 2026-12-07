@@ -90,7 +90,7 @@ uses
 
 procedure TfrmAdmTest.btnHargaClick(Sender: TObject);
 begin
-  frmHarga.test_id := QTest.FieldByName('id').AsInteger;
+  frmHarga.test_id := QTest.FieldByName('id').AsString;
   frmHarga.ShowModal;
 end;
 
@@ -226,9 +226,9 @@ begin
           cmdExec.Active := False;
         cmdExec.Params.Clear;
         cmdExec.Params.Add.Name := 'id';
-        cmdExec.ParamByName('id').Value := QTest.FieldByName('id').AsInteger;
+        cmdExec.ParamByName('id').Value := QTest.FieldByName('id').AsString;
         cmdExec.CommandText.Text :=
-          ' delete from harga where test_id = :id; delete from test where id = :id ;';
+          ' delete from harga where test_id::text = :id; delete from test where id = :id ;';
         cmdExec.execute();
         LoadView;
         DisplayValue;
@@ -348,8 +348,8 @@ end;
 
 procedure TfrmAdmTest.UniSpeedButton2Click(Sender: TObject);
 begin
-  frmSelTest.exclude := QTest.FieldByName('id').AsInteger;
-  frmSelTest.parent_test_id := QTest.FieldByName('id').AsInteger;
+  frmSelTest.exclude := QTest.FieldByName('id').AsString;
+  frmSelTest.parent_test_id := QTest.FieldByName('id').AsString;
   frmSelTest.ShowModal;
 end;
 

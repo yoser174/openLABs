@@ -27,8 +27,8 @@ type
   public
     { Public declarations }
   var
-    exclude: integer;
-    parent_test_id: integer;
+    exclude: string;
+    parent_test_id: string;
   end;
 
 function frmSelTest: TfrmSelTest;
@@ -46,14 +46,21 @@ begin
 end;
 
 procedure TfrmSelTest.UniButton1Click(Sender: TObject);
+var
+  parentId, childId: Integer;
 begin
   if cbTest.Text <> '' then
   begin
+    if (not TryStrToInt(parent_test_id, parentId)) or
+      (not TryStrToInt(QTest.FieldByName('id').AsString, childId)) then
+    begin
+      ShowMessage('Concurrent test hanya mendukung test dengan ID numerik.');
+      exit;
+    end;
     if cmdTambah.Active then
       cmdTambah.Active := false;
-    cmdTambah.ParamByName('parent_test_id').Value := parent_test_id;
-    cmdTambah.ParamByName('child_test_id').Value := QTest.FieldByName('id')
-      .AsInteger;
+    cmdTambah.ParamByName('parent_test_id').Value := parentId;
+    cmdTambah.ParamByName('child_test_id').Value := childId;
     cmdTambah.Execute();
 
     if frmAdmTest.QConTest.Active then

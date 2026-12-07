@@ -119,15 +119,15 @@ object frmHarga: TfrmHarga
       'harga h'
       'left join tipe_pasien tp on h.tipe_pasien_id = tp.id'
       'where'
-      'h.test_id = :test_id')
+      'h.test_id::text = :test_id')
     Left = 32
     Top = 88
     ParamData = <
       item
         Name = 'TEST_ID'
-        DataType = ftInteger
+        DataType = ftString
         ParamType = ptInput
-        Value = 1001
+        Value = '1001'
       end>
   end
   object dsHarga: TDataSource

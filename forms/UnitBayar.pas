@@ -296,7 +296,8 @@ var
   level, cetak_nota, cetak_hasil, ada_hasil, nama_test, nilai_normal,
     nilai_normal_auto, nilai_normal_min, nilai_normal_max, rujukan,
     ada_subtest: string;
-  pasien_id, test_id: integer;
+  pasien_id: integer;
+  test_id: string;
   harga: Currency;
 begin
   with frmBayar do
@@ -330,7 +331,7 @@ begin
       'select id,level,cetak_nota,cetak_hasil,ada_hasil,nama,ada_subtest from test where kode = :kode ';
     QSave2.ParamByName('kode').Value := kode;
     QSave2.Active := True;
-    test_id := QSave2.FieldByName('id').AsInteger;
+    test_id := QSave2.FieldByName('id').AsString;
     level := QSave2.FieldByName('level').AsString;
     cetak_nota := QSave2.FieldByName('cetak_nota').AsString;
     cetak_hasil := QSave2.FieldByName('cetak_hasil').AsString;
@@ -341,7 +342,7 @@ begin
     QSave2.Params.Clear;
     QSave2.Params.Add.Name := 'test_id';
     QSave2.SQL.Text :=
-      'select harga from harga where test_id = :test_id and urgency_id = 1 and tipe_pasien_id = 1';
+      'select harga from harga where test_id::text = :test_id and urgency_id = 1 and tipe_pasien_id = 1';
     QSave2.ParamByName('test_id').Value := test_id;
     QSave2.Active := True;
     harga := QSave2.FieldByName('harga').AsCurrency;
@@ -353,7 +354,7 @@ begin
     QSave2.Params.Add.Name := 'jenis_kelamin_id';
     QSave2.SQL.Text :=
       'select n.*,s.konversi from nilai_normal n  left join satuan_umur s on n.umur_satuan_id = s.id '
-      + ' where test_id = :test_id and n.jenis_kelamin_id = :jenis_kelamin_id order by flg_kelamin_umur desc, flg_umur desc, flg_kelamin desc ,flg_text desc';
+      + ' where n.test_id::text = :test_id and n.jenis_kelamin_id = :jenis_kelamin_id order by flg_kelamin_umur desc, flg_umur desc, flg_kelamin desc ,flg_text desc';
     QSave2.ParamByName('test_id').Value := test_id;
     QSave2.ParamByName('jenis_kelamin_id').Value :=
       frmFODaftar.edJenisKelaminId.Text;
@@ -499,8 +500,8 @@ begin
         if frmBayar.FDQuery.Active then
           frmBayar.FDQuery.Active := False;
         frmBayar.FDQuery.SQL.Text :=
-          'select nilai_min,nilai_max,rujukan from nilai_normal where  test_id = '
-          + test_id + ' and jenis_kelamin_id = ' + frmBayar.jenis_kelamin_id;
+          'select nilai_min,nilai_max,rujukan from nilai_normal where  test_id::text = '
+          + QuotedStr(test_id) + ' and jenis_kelamin_id = ' + frmBayar.jenis_kelamin_id;
 
         frmBayar.FDQuery.Active := True;
 
@@ -521,7 +522,7 @@ begin
         begin
           tmpSQL := 'insert into order_detail(id,header_id,test_id,test_kode,level,cetak_nota,cetak_hasil,ada_hasil,nama_test,harga,nilai_normal,hasil,hasil_si,flg_susul,tanggal_susul,urgency_id,status_id,nilai_normal_auto,nilai_normal_min,nilai_normal_max,rujukan) ';
           tmpSQL := tmpSQL + ' values(null,' +
-            QuotedStr(IntToSTr(frmBayar.order_id)) + ',' + test_id + ',' +
+            QuotedStr(IntToSTr(frmBayar.order_id)) + ',' + QuotedStr(test_id) + ',' +
             QuotedStr(test_kode) + ',' + level + ',' + QuotedStr(cetak_nota) +
             ',' + QuotedStr(cetak_hasil) + ',' + QuotedStr(ada_hasil) + ',' +
             QuotedStr(nama_test) + ',' + harga + ',' + QuotedStr(nilai_normal) +
@@ -614,7 +615,8 @@ end;
 
 procedure read_insert_detail();
 var
-  I, test_id: integer;
+  I: integer;
+  test_id: string;
   kode: string;
 begin
   with frmBayar do
@@ -642,7 +644,7 @@ begin
         QSave.SQL.Text := 'select id,ada_subtest from test where kode = :kode ';
         QSave.ParamByName('kode').Value := kode;
         QSave.Active := True;
-        test_id := QSave.FieldByName('id').AsInteger;
+        test_id := QSave.FieldByName('id').AsString;
 
         if QSave.FieldByName('ada_subtest').AsString = 'Y' then
         begin
@@ -651,7 +653,7 @@ begin
           QSave.Params.Clear;
           QSave.Params.Add.Name := 'test_id';
           QSave.SQL.Text :=
-            'select * from test where induk_kode_id = :test_id and level = 2';
+            'select * from test where induk_kode_id::text = :test_id and level = 2';
           QSave.ParamByName('test_id').Value := test_id;
           QSave.Active := True;
           QSave.First;
@@ -669,9 +671,9 @@ begin
               QSave3.Params.Clear;
               QSave3.Params.Add.Name := 'test_id';
               QSave3.SQL.Text :=
-                'select * from test where induk_kode_id = :test_id and level = 3';
+                'select * from test where induk_kode_id::text = :test_id and level = 3';
               QSave3.ParamByName('test_id').Value := QSave.FieldByName('id')
-                .AsInteger;
+                .AsString;
               QSave3.Active := True;
               QSave3.First;
 

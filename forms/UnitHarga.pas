@@ -29,7 +29,7 @@ type
     { Private declarations }
   public
     { Public declarations }
-    test_id: integer;
+    test_id: string;
   end;
 
 function frmHarga: TfrmHarga;
