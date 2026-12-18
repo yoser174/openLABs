@@ -22,10 +22,12 @@ from hl7_bridge.config import (
 from hl7_bridge.db.engines import create_openlab_engine, create_simrs_engine
 from hl7_bridge.db.openlab_repo import OpenLabRepo
 from hl7_bridge.db.simrs_repo import SimrsRepo
-from hl7_bridge.domain.hl7_builder import build_oml_o21
+from hl7_bridge.domain.hl7_builder import build_oml_o21, build_orm_o01
+from hl7_bridge.domain.models import ValidatorDoctor
 from hl7_bridge.domain.validator_router import ValidatorRouter
 from hl7_bridge.logging_setup import configure_logging
 from hl7_bridge.transport.mllp_client import MLLPClient
+from hl7_bridge.transport.outbox import OutboxWriter
 from hl7_bridge.workers.runner import DaemonRunner
 
 
@@ -223,28 +225,75 @@ def _cmd_send_one(
 
         order = orders[0]
         today = date.today()
-        validator, should_inc = validator_router.select_validator(
-            order.kd_poli,
-            today=today,
-            mutate=not dry_run and not cancel,
-        )
         control_code = "XO" if cancel else "NW"
-        cid, hl7_msg = build_oml_o21(
-            order,
-            validator,
-            control_code=control_code,
-            include_cara_bayar_in_orc=(False if cancel else settings.include_cara_bayar_in_orc),
-        )
 
-        print(f"--- HL7 OML^O21 ({control_code}) | no_reg={order.no_pendaftaran} | poli={order.kd_poli} | validator={validator.dokter_id} | items={len(order.items)} ---")
+        if settings.file_outbox_enabled:
+            existing = openlab_repo.fetch_nomor_lab([order.no_pendaftaran])
+            order.nomor_lab = existing.get(order.no_pendaftaran, "")
+            if not order.nomor_lab and not cancel and not dry_run:
+                order.nomor_lab = openlab_repo.reserve_nomor_lab(1)[0]
+
+        validator = ValidatorDoctor.EMPTY
+        should_inc = False
+        if settings.mllp_active:
+            validator, should_inc = validator_router.select_validator(
+                order.kd_poli,
+                today=today,
+                mutate=not dry_run and not cancel,
+            )
+
+        orm_msg: str | None = None
+        if settings.file_outbox_enabled:
+            _, orm_msg = build_orm_o01(
+                order,
+                control_code=control_code,
+                sending_app=settings.orm_sending_app,
+                sending_facility=settings.orm_sending_facility,
+                receiving_app=settings.orm_receiving_app,
+                receiving_facility=settings.orm_receiving_facility,
+                pv1_patient_class=settings.orm_pv1_patient_class,
+                pv1_admit_source=settings.orm_pv1_admit_source,
+            )
+
+        if settings.mllp_active or not settings.file_outbox_enabled:
+            cid, hl7_msg = build_oml_o21(
+                order,
+                validator,
+                control_code=control_code,
+                include_cara_bayar_in_orc=(False if cancel else settings.include_cara_bayar_in_orc),
+            )
+            label = (
+                f"OML^O21 ({control_code}) | no_reg={order.no_pendaftaran} | poli={order.kd_poli}"
+                f" | validator={validator.dokter_id} | items={len(order.items)}"
+            )
+        else:
+            cid, hl7_msg = order.order_number or order.no_pendaftaran, orm_msg or ""
+            label = (
+                f"ORM^O01 ({control_code}) | no_reg={order.no_pendaftaran} | items={len(order.items)}"
+            )
+
+        print(f"--- HL7 {label} ---")
         print(hl7_msg.replace("\r", "\n"), end="")
         print("--- END HL7 ---")
 
         if dry_run:
-            print("DRY RUN: No MLLP message sent and no OpenLab DB changes written.")
+            print("DRY RUN: No message sent/written and no OpenLab DB changes written.")
             return 0
 
-        if settings.infinity_enabled:
+        if settings.file_outbox_enabled:
+            outbox = OutboxWriter(
+                settings.resolved_outbox_dir(),
+                encoding=settings.outbox_encoding,
+                filename_template=settings.outbox_filename_template,
+            )
+            result = outbox.write(
+                orm_msg or "",
+                order_key=order.order_number or order.no_pendaftaran,
+                control_code=control_code,
+            )
+            print(f"OK: ORM^O01 file written to {result.path}")
+
+        if settings.mllp_active:
             port = settings.infinity_cancel_port if cancel else settings.infinity_order_port
             with MLLPClient(
                 settings.infinity_host,
@@ -259,7 +308,7 @@ def _cmd_send_one(
             print(f"ACK: code={ack.ack_code} control_id={ack.control_id} message={ack.text_message!r}")
             if not ack.is_accepted:
                 return 2
-        else:
+        elif not settings.file_outbox_enabled:
             print("INFINITY DISABLED: Skipped MLLP send; proceeding to OpenLab DB update.")
 
         if cancel:
@@ -311,7 +360,7 @@ def _cmd_status(settings: Settings) -> int:
     print(f"  - retry_queue pending: {pending}, dead: {dead}")
 
     print("\n=== Infinity MLLP ===")
-    if settings.infinity_enabled:
+    if settings.mllp_active:
         print(
             f"  - status: ENABLED ({settings.infinity_host}, "
             f"order={settings.infinity_order_port}, cancel={settings.infinity_cancel_port}, "
@@ -319,9 +368,14 @@ def _cmd_status(settings: Settings) -> int:
         )
     else:
         print(
-            f"  - status: DISABLED (OpenLab-only mode; kirim_order & retry_queue paused; "
+            f"  - status: DISABLED (MLLP not active; "
             f"target={settings.infinity_host}:{settings.infinity_order_port}/{settings.infinity_cancel_port})"
         )
+
+    print("\n=== Transport & Outbox ===")
+    print(f"  - transport: {settings.transport}")
+    if settings.file_outbox_enabled:
+        print(f"  - outbox dir: {settings.resolved_outbox_dir()}")
     return 0
 
 
@@ -383,6 +437,12 @@ def _cmd_check(
         f"(order={settings.infinity_order_port}, cancel={settings.infinity_cancel_port}, "
         f"enabled={inf_state}, require_ack={settings.mllp_require_ack})"
     )
+    print(
+        f"transport      : {settings.transport} "
+        f"(mllp_active={settings.mllp_active}, file_outbox={settings.file_outbox_enabled})"
+    )
+    if settings.file_outbox_enabled:
+        print(f"outbox_dir     : {settings.resolved_outbox_dir(base_dir)}")
 
     pq_impl = getattr(psycopg.pq, "__impl__", "unknown")
     pq_ok = pq_impl == "binary"

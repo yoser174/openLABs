@@ -13,7 +13,7 @@ uses
   Data.DB, FireDAC.Comp.DataSet, FireDAC.Comp.Client, MainModule,
   uniGUIApplication, uniStatusBar, Vcl.ExtCtrls, uniTimer, uniMultiItem,
   uniComboBox, uniDBComboBox, uniDBLookupComboBox, uniCheckBox,
-  System.StrUtils, System.Types, uniMemo;
+  System.StrUtils, System.Types, uniMemo, uniGroupBox;
 
 type
   TUniFOWorklist = class(TUniFrame)
@@ -51,6 +51,9 @@ type
     edPrinterLabel: TUniEdit;
     QLabel: TFDQuery;
     cbPrintLabel: TUniCheckBox;
+    grpTipeSampel: TUniGroupBox;
+    btnTubeAll: TUniSpeedButton;
+    btnTubeNone: TUniSpeedButton;
     procedure btnCetakClick(Sender: TObject);
     procedure btnPreviewClick(Sender: TObject);
     procedure UniFrameBeforeReady(Sender: TObject);
@@ -63,18 +66,26 @@ type
     procedure UniButton1Click(Sender: TObject);
     procedure LikeChange(Sender: TObject);
     procedure btnLabelClick(Sender: TObject);
+    procedure btnTubeAllClick(Sender: TObject);
+    procedure btnTubeNoneClick(Sender: TObject);
   private
     { Private declarations }
     procedure cetakWorklist(no_transaksi: String);
     procedure cetakWorklistESCPOS(no_transaksi: String);
     procedure SaveUserParameter(const AName, AValue: string);
     procedure printLabel(no_pendaftaran: string);
+    procedure RefreshTubeChecks;
+    procedure SetAllTubeChecks(AValue: Boolean);
+    function IsTubeChecked(const AKode: string): Boolean;
+    function SelectedTubeCodes: string;
     function sqlStr(): string;
 
   var
     LastNo: String;
+    FTubeCodes: TStringList;
   public
     { Public declarations }
+    destructor Destroy; override;
   end;
 
 implementation
@@ -107,6 +118,151 @@ begin
     sqlStr := sqlStr + QuotedStr(sRjk);
   end;
   Result := '(' + sqlStr + ')';
+end;
+
+// Pilihan tipe barcode memakai master tube agar tetap bisa diatur walau
+// antrean kosong. Pilihan operator dipertahankan saat daftar dimuat ulang.
+procedure TUniFOWorklist.RefreshTubeChecks;
+var
+  cb: TUniCheckBox;
+  i, rows, colW, step: Integer;
+  hadChecks, hasSaved, allChecked: Boolean;
+  kode, saved: string;
+  checkedNow: TStringList;
+begin
+  if not Assigned(FTubeCodes) then
+    FTubeCodes := TStringList.Create;
+
+  hadChecks := FTubeCodes.Count > 0;
+  checkedNow := TStringList.Create;
+  try
+    for i := 0 to FTubeCodes.Count - 1 do
+      if TUniCheckBox(FTubeCodes.Objects[i]).Checked then
+        checkedNow.Add(FTubeCodes[i]);
+    while FTubeCodes.Count > 0 do
+    begin
+      TUniCheckBox(FTubeCodes.Objects[0]).Free;
+      FTubeCodes.Delete(0);
+    end;
+
+    hasSaved := False;
+    saved := '';
+    if not hadChecks then
+    begin
+      if QData.Active then
+        QData.Active := False;
+      QData.SQL.Text := 'SELECT value FROM user_parameters WHERE name = ' +
+        QuotedStr('WORKLIST_TUBES') + ' AND user_id = ' +
+        UniMainModule.UserId;
+      QData.Active := True;
+      if QData.RecordCount > 0 then
+      begin
+        hasSaved := True;
+        saved := QData.FieldByName('value').AsString;
+      end;
+      checkedNow.StrictDelimiter := True;
+      checkedNow.Delimiter := ',';
+      checkedNow.DelimitedText := saved;
+    end;
+    allChecked := (not hadChecks) and (not hasSaved);
+
+    if QData.Active then
+      QData.Active := False;
+    QData.SQL.Text :=
+      'SELECT kode, nama FROM tubes ORDER BY kode';
+    QData.Active := True;
+
+    if QData.RecordCount = 0 then
+    begin
+      grpTipeSampel.Visible := False;
+      UniContainerPanel1.Height := 140;
+      Exit;
+    end;
+
+    while not QData.Eof do
+    begin
+      kode := QData.FieldByName('kode').AsString;
+      cb := TUniCheckBox.Create(Self);
+      cb.Name := 'cbTube' + IntToStr(FTubeCodes.Count + 1);
+      cb.Parent := grpTipeSampel;
+      cb.ParentFont := True;
+      cb.Caption := QData.FieldByName('nama').AsString;
+      cb.Checked := allChecked or (checkedNow.IndexOf(kode) >= 0);
+      FTubeCodes.AddObject(kode, cb);
+      QData.Next;
+    end;
+    QData.Active := False;
+
+    rows := (FTubeCodes.Count + 1) div 2;
+    colW := (grpTipeSampel.Width - 24) div 2;
+    step := 18;
+    for i := 0 to FTubeCodes.Count - 1 do
+    begin
+      cb := TUniCheckBox(FTubeCodes.Objects[i]);
+      cb.Left := 12 + (i mod 2) * colW;
+      cb.Top := 48 + (i div 2) * step;
+      cb.Width := colW - 8;
+      cb.Height := 17;
+    end;
+
+    grpTipeSampel.Height := 52 + rows * step;
+    grpTipeSampel.Visible := True;
+    if UniContainerPanel1.Height < grpTipeSampel.Top + grpTipeSampel.Height + 6 then
+      UniContainerPanel1.Height := grpTipeSampel.Top + grpTipeSampel.Height + 6;
+  finally
+    checkedNow.Free;
+  end;
+end;
+
+procedure TUniFOWorklist.SetAllTubeChecks(AValue: Boolean);
+var
+  i: Integer;
+begin
+  if not Assigned(FTubeCodes) then
+    Exit;
+  for i := 0 to FTubeCodes.Count - 1 do
+    TUniCheckBox(FTubeCodes.Objects[i]).Checked := AValue;
+end;
+
+procedure TUniFOWorklist.btnTubeAllClick(Sender: TObject);
+begin
+  SetAllTubeChecks(True);
+end;
+
+procedure TUniFOWorklist.btnTubeNoneClick(Sender: TObject);
+begin
+  SetAllTubeChecks(False);
+end;
+
+function TUniFOWorklist.IsTubeChecked(const AKode: string): Boolean;
+var
+  i: Integer;
+begin
+  Result := True;
+  if (not Assigned(FTubeCodes)) or (FTubeCodes.Count = 0) then
+    Exit;
+  for i := 0 to FTubeCodes.Count - 1 do
+    if SameText(FTubeCodes[i], AKode) then
+    begin
+      Result := TUniCheckBox(FTubeCodes.Objects[i]).Checked;
+      Exit;
+    end;
+end;
+
+function TUniFOWorklist.SelectedTubeCodes: string;
+var
+  i: Integer;
+begin
+  Result := '';
+  if not Assigned(FTubeCodes) then
+    Exit;
+  for i := 0 to FTubeCodes.Count - 1 do
+    if TUniCheckBox(FTubeCodes.Objects[i]).Checked then
+    begin
+      if Result <> '' then
+        Result := Result + ',';
+      Result := Result + FTubeCodes[i];
+    end;
 end;
 
 procedure TUniFOWorklist.cetakWorklist(no_transaksi: String);
@@ -381,6 +537,7 @@ begin
 
   end;
 
+  RefreshTubeChecks;
 end;
 
 procedure TUniFOWorklist.UniSpeedButton1Click(Sender: TObject);
@@ -462,7 +619,8 @@ begin
       SaveUserParameter('LABEL_PRINTER', edPrinterLabel.Text);
       SaveUserParameter('WORKLIST_RUJUKAN', lblRjk.Caption);
 
-      if edLastNo.Text = '' then
+      if (edLastNo.Text = '') and (Trim(lblRjk.Caption) <> '') and
+        (lblRjk.Caption <> '<empty>') then
       begin
         if QRec.Active then
           QRec.Active := False;
@@ -487,6 +645,9 @@ begin
         SaveUserParameter('PRINT_LABEL_CHECKED', '1')
       else
         SaveUserParameter('PRINT_LABEL_CHECKED', '0');
+
+      if grpTipeSampel.Visible then
+        SaveUserParameter('WORKLIST_TUBES', SelectedTubeCodes);
     except
       on E: Exception do
         ErrMsg := 'Gagal menyimpan parameter: ' + E.Message;
@@ -494,6 +655,7 @@ begin
   finally
     HideMask;
   end;
+  RefreshTubeChecks;
   if ErrMsg <> '' then
     ShowMessageN(ErrMsg);
 end;
@@ -501,6 +663,7 @@ end;
 procedure TUniFOWorklist.printLabel(no_pendaftaran: string);
 var
   I, qty: integer;
+  Lbl: TStringList;
   ErrMsg: string;
 begin
   ErrMsg := '';
@@ -516,22 +679,30 @@ begin
       QLabel.Active := True;
       QLabel.First;
 
-      while not QLabel.Eof do
-      begin
-        qty := QLabel.FieldByName('print_qty').AsInteger;
-        if qty < 1 then
-          qty := 1;
-        for I := 1 to qty do
+      Lbl := TStringList.Create;
+      try
+        while not QLabel.Eof do
         begin
-          UniSession.AddJS(printKePrinterLabel(JsSafe(edPrinterLabel.Text),
-            JsSafe(QLabel.FieldByName('no_pendaftaran').AsString),
-            JsSafe(QLabel.FieldByName('kode').AsString),
-            JsSafe(QLabel.FieldByName('sid_desc').AsString),
-            JsSafe(QLabel.FieldByName('nama').AsString),
-            JsSafe(QLabel.FieldByName('tanggal_terima').AsString),
-            JsSafe(QLabel.FieldByName('usia').AsString)));
+          if IsTubeChecked(QLabel.FieldByName('kode').AsString) then
+          begin
+            qty := QLabel.FieldByName('print_qty').AsInteger;
+            if qty < 1 then
+              qty := 1;
+            for I := 1 to qty do
+              addWorklistLabelData(Lbl,
+                QLabel.FieldByName('no_pendaftaran').AsString,
+                QLabel.FieldByName('kode').AsString,
+                QLabel.FieldByName('sid_desc').AsString,
+                QLabel.FieldByName('nama').AsString,
+                QLabel.FieldByName('tanggal_terima').AsString,
+                QLabel.FieldByName('usia').AsString);
+          end;
+          QLabel.Next;
         end;
-        QLabel.Next;
+        if Lbl.Count > 0 then
+          UniSession.AddJS(printDataBatch(JsSafe(edPrinterLabel.Text), Lbl));
+      finally
+        Lbl.Free;
       end;
     except
       on E: Exception do
@@ -549,9 +720,16 @@ end;
 procedure TUniFOWorklist.btnLabelClick(Sender: TObject);
 var
   I, qty: integer;
+  Lbl: TStringList;
   ErrMsg: string;
 begin
   ErrMsg := '';
+  if Assigned(FTubeCodes) and (FTubeCodes.Count > 0) and
+    (SelectedTubeCodes = '') then
+  begin
+    showMessage('Pilih minimal satu tipe barcode.');
+    Exit;
+  end;
   ShowMask('Loading');
   try
     try
@@ -564,25 +742,31 @@ begin
       QLabel.First;
       UniSession.Synchronize();
 
-      while not QLabel.Eof do
-      begin
-        qty := QLabel.FieldByName('print_qty').AsInteger;
-        if qty < 1 then
-          qty := 1;
-        for I := 1 to qty do
+      Lbl := TStringList.Create;
+      try
+        while not QLabel.Eof do
         begin
-          UniSession.AddJS(printKePrinterLabel(JsSafe(edPrinterLabel.Text),
-            JsSafe(QLabel.FieldByName('no_pendaftaran').AsString),
-            JsSafe(QLabel.FieldByName('kode').AsString),
-            JsSafe(QLabel.FieldByName('sid_desc').AsString),
-            JsSafe(QLabel.FieldByName('nama').AsString),
-            JsSafe(QLabel.FieldByName('tanggal_terima').AsString),
-            JsSafe(QLabel.FieldByName('usia').AsString)));
-          Sleep(50);
+          if IsTubeChecked(QLabel.FieldByName('kode').AsString) then
+          begin
+            qty := QLabel.FieldByName('print_qty').AsInteger;
+            if qty < 1 then
+              qty := 1;
+            for I := 1 to qty do
+              addWorklistLabelData(Lbl,
+                QLabel.FieldByName('no_pendaftaran').AsString,
+                QLabel.FieldByName('kode').AsString,
+                QLabel.FieldByName('sid_desc').AsString,
+                QLabel.FieldByName('nama').AsString,
+                QLabel.FieldByName('tanggal_terima').AsString,
+                QLabel.FieldByName('usia').AsString);
+          end;
+          QLabel.Next;
         end;
-        QLabel.Next;
+        if Lbl.Count > 0 then
+          UniSession.AddJS(printDataBatch(JsSafe(edPrinterLabel.Text), Lbl));
+      finally
+        Lbl.Free;
       end;
-      Sleep(500);
       UniSession.Synchronize();
     except
       on E: Exception do
@@ -661,6 +845,8 @@ begin
 end;
 
 procedure TUniFOWorklist.UniTimer1Timer(Sender: TObject);
+var
+  nama: string;
 begin
   UniSession.Synchronize();
   stBar.Panels[0].Text := 'Processing...';
@@ -681,133 +867,55 @@ begin
 
   LastNo := edLastNo.Text;
 
-  if QHdr.Active then
+  // Klaim & cetak satu baris antrean per iterasi. DELETE ... RETURNING
+  // dijalankan sebagai satu statement, sehingga setiap baris hanya mungkin
+  // dicetak sekali walau dua sesi/tab memantau antrean bersamaan atau timer
+  // terputus di tengah proses batch.
+  while True do
+  begin
+    if QHdr.Active then
+      QHdr.Active := False;
+
+    if not Like.Checked then
+      QHdr.SQL.Text :=
+        'DELETE FROM worklist_print WHERE no_pendaftaran = ' +
+        '(SELECT no_pendaftaran FROM worklist_print WHERE rujukan in ' +
+        sqlStr() + ' and no_pendaftaran > ' + QuotedStr(LastNo) +
+        ' ORDER BY no_pendaftaran LIMIT 1) ' +
+        'RETURNING no_pendaftaran, nama'
+    else
+      QHdr.SQL.Text :=
+        'DELETE FROM worklist_print WHERE no_pendaftaran = ' +
+        '(SELECT no_pendaftaran FROM worklist_print WHERE rujukan in ' +
+        sqlStr() + ' and no_pendaftaran > ' + QuotedStr(LastNo) +
+        ' and no_urutlab like ' + QuotedStr(edLike.Text) +
+        ' ORDER BY no_pendaftaran LIMIT 1) ' +
+        'RETURNING no_pendaftaran, nama';
+
+    QHdr.Active := True;
+    if QHdr.IsEmpty then
+      Break;
+
+    LastNo := QHdr.FieldByName('no_pendaftaran').AsString;
+    nama := QHdr.FieldByName('nama').AsString;
     QHdr.Active := False;
-  if not Like.Checked then
-  begin
 
-    // clean up date sebelumnya
-    // if cmdExe.Active then
-    // cmdExe.Active := False;
-    // cmdExe.Params.Clear;
-    // cmdExe.CommandText.Text :=
-    // 'update worklist_header set print_status = 1 WHERE print_status = 0 and rujukan in '
-    // + sqlStr() + ' and  no_pendaftaran <= ' + QuotedStr(edLastNo.Text) + ' ';
-    // cmdExe.Execute();
+    edLastNo.Text := LastNo;
 
-    // QHdr.SQL.Text :=
-    // 'SELECT no_pendaftaran,nama  FROM worklist_header  WHERE print_status = 0 and rujukan in '
-    // + sqlStr() + ' and  no_pendaftaran > ' + QuotedStr(edLastNo.Text) +
-    // ' and ruangan NOT IN (' + QuotedStr('Induk - PMI') + ') ';
-
-    QHdr.SQL.Text :=
-      'SELECT no_pendaftaran,nama  FROM worklist_print  WHERE rujukan in ' +
-      sqlStr() + ' and  no_pendaftaran > ' + QuotedStr(LastNo) + ' ';
-
-  end
-  else
-  begin
-
-    // clean up date sebelumnya
-    // if cmdExe.Active then
-    // cmdExe.Active := False;
-    // cmdExe.Params.Clear;
-    // cmdExe.CommandText.Text :=
-    // 'update worklist_header set print_status = 1 WHERE print_status = 0 and no_urutlab like '
-    // + QuotedStr(edLike.Text) + ' and  no_pendaftaran <= ' +
-    // QuotedStr(edLastNo.Text) + ' ';
-    // cmdExe.Execute();
-
-    // cari berdasarkan Like nomor Urut
-    // QHdr.SQL.Text :=
-    // 'SELECT no_pendaftaran,nama  FROM worklist_header  WHERE print_status = 0 and no_urutlab like '
-    // + QuotedStr(edLike.Text) + ' and  no_pendaftaran > ' +
-    // QuotedStr(edLastNo.Text) + ' and ruangan NOT IN (' +
-    // QuotedStr('Induk - PMI') + ') ';
-
-    QHdr.SQL.Text :=
-      'SELECT no_pendaftaran,nama  FROM worklist_print  WHERE  rujukan in ' +
-      sqlStr() + ' and  no_pendaftaran > ' + QuotedStr(LastNo) +
-      '  and no_urutlab like  ' + QuotedStr(edLike.Text);
-
-  end;
-
-  QHdr.Active := True;
-  QHdr.First;
-  while not QHdr.Eof do
-  begin
     UniSession.Synchronize();
-    stBar.Panels[0].Text := 'Proses no pendaftaran [' +
-      QHdr.FieldByName('no_pendaftaran').AsString + '] nama pasien [' +
-      QHdr.FieldByName('nama').AsString + '] ...';
+    stBar.Panels[0].Text := 'Proses no pendaftaran [' + LastNo +
+      '] nama pasien [' + nama + '] ...';
     UniSession.Synchronize();
     stBar.Panels[0].Text := 'Printing...';
     if cbESCPOS.Checked then
-      cetakWorklistESCPOS(QHdr.FieldByName('no_pendaftaran').AsString)
+      cetakWorklistESCPOS(LastNo)
     else
-      cetakWorklist(QHdr.FieldByName('no_pendaftaran').AsString);
+      cetakWorklist(LastNo);
 
     if cbPrintLabel.Checked then
-      printLabel(QHdr.FieldByName('no_pendaftaran').AsString);
-
-    if QHdr.FieldByName('no_pendaftaran').AsString <> '' then
-      LastNo := QHdr.FieldByName('no_pendaftaran').AsString;
+      printLabel(LastNo);
 
     Sleep(500);
-
-    // update last no
-    // if cmdExe.Active then
-    // cmdExe.Active := False;
-    // cmdExe.Params.Clear;
-    // cmdExe.Params.Add.Name := 'name';
-    // cmdExe.ParamByName('name').Value := 'WORKLIST_LASTNO';
-    // cmdExe.Params.Add.Name := 'value';
-    // cmdExe.ParamByName('value').Value :=
-    // QHdr.FieldByName('no_pendaftaran').AsString;
-    // cmdExe.Params.Add.Name := 'user_id';
-    // cmdExe.ParamByName('user_id').Value := UniApplication.Cookies.GetCookie
-    // ('UserId');
-    // cmdExe.CommandText.Text :=
-    // 'DELETE FROM user_parameters WHERE name=:name and user_id=:user_id; INSERT INTO user_parameters (user_id,name,value) VALUES (:user_id,:name,:value) ;';
-    // cmdExe.Execute();
-
-    // Clean up date sebelumnya
-    // if not Like.Checked then
-    // begin
-    // // clean up date sebelumnya
-    // if cmdExe.Active then
-    // cmdExe.Active := False;
-    // cmdExe.Params.Clear;
-    // cmdExe.CommandText.Text :=
-    // 'update worklist_header set print_status = 1 WHERE print_status = 0 and rujukan in '
-    // + sqlStr() + ' and  no_pendaftaran <= ' +
-    // QuotedStr(QHdr.FieldByName('no_pendaftaran').AsString) + ' ';
-    // cmdExe.Execute();
-    // end
-    // else
-    // begin
-    // // clean up date sebelumnya
-    // if cmdExe.Active then
-    // cmdExe.Active := False;
-    // cmdExe.Params.Clear;
-    // cmdExe.CommandText.Text :=
-    // 'update worklist_header set print_status = 1 WHERE print_status = 0 and no_urutlab like '
-    // + QuotedStr(edLike.Text) + ' and  no_pendaftaran <= ' +
-    // QuotedStr(QHdr.FieldByName('no_pendaftaran').AsString) + ' ';
-    // cmdExe.Execute();
-    // end;
-
-    if cmdExe.Active then
-      cmdExe.Active := False;
-    cmdExe.Params.Clear;
-    cmdExe.CommandText.Text :=
-      'delete from worklist_print where no_pendaftaran = ' +
-      QuotedStr(LastNo) + ' ';
-    cmdExe.Execute();
-
-    // edLastNo.Text := QHdr.FieldByName('no_pendaftaran').AsString;
-
-    QHdr.Next;
   end;
 
   edLastNo.Text := LastNo;
@@ -888,6 +996,12 @@ begin
       QHdr.FieldByName('no_pendaftaran').AsString);
 
   stBar.Panels[0].Text := 'Stoped.';
+end;
+
+destructor TUniFOWorklist.Destroy;
+begin
+  FTubeCodes.Free;
+  inherited;
 end;
 
 initialization

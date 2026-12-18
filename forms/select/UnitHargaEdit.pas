@@ -64,10 +64,19 @@ begin
   end;
   if cmdExe.Active then
     cmdExe.Active := False;
-  cmdExe.ParamByName('test_id').Value := test_id;
-  cmdExe.ParamByName('tipe_pasien_id').Value := QTipePasien.FieldByName('id')
+  cmdExe.CommandText.Text :=
+    'delete from harga where test_id = :test_id and tipe_pasien_id = :tipe_pasien_id';
+  cmdExe.ParamByName('test_id').AsLargeInt := StrToInt64Def(test_id, 0);
+  cmdExe.ParamByName('tipe_pasien_id').AsInteger := QTipePasien.FieldByName('id')
     .AsInteger;
-  cmdExe.ParamByName('harga').Value := edHarga.Value;
+  cmdExe.Execute();
+
+  cmdExe.CommandText.Text :=
+    'insert into harga (test_id,tipe_pasien_id,harga) values (:test_id,:tipe_pasien_id,:harga)';
+  cmdExe.ParamByName('test_id').AsLargeInt := StrToInt64Def(test_id, 0);
+  cmdExe.ParamByName('tipe_pasien_id').AsInteger := QTipePasien.FieldByName('id')
+    .AsInteger;
+  cmdExe.ParamByName('harga').AsFloat := edHarga.Value;
   cmdExe.Execute();
 
   if frmHarga.QHarga.Active then

@@ -69,7 +69,7 @@ def test_build_oml_o21_new_order_segments(sample_order):
     assert orc[10] == "BPJS"
     assert orc[12] == "DR001^dr. Andi"
     assert orc[13] == "PL01^Poli Penyakit Dalam"
-    assert orc[14] == "INDUKIRJ^Lab Induk IRJ"
+    assert orc[14] == "456^Lab Induk IRJ"
 
     obr1 = segments[4].split("|")
     obr2 = segments[5].split("|")

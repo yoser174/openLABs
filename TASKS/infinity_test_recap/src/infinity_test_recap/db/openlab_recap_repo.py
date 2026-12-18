@@ -677,7 +677,7 @@ class OpenLabRecapRepo:
         test_uses: Mapping[str, int],
         test_names: Mapping[str, str] | None = None,
     ) -> int:
-        """Sync ``tTests.Use`` into ``lis.infinity_test_master`` and mark panel headers (Use=2) non-billable."""
+        """Sync ``tTests.Use`` into ``lis.infinity_test_master`` without changing billing flags."""
         cleaned = {
             (k or "").strip(): int(v)
             for k, v in test_uses.items()
@@ -713,7 +713,7 @@ class OpenLabRecapRepo:
                     )
                     SELECT
                         u.rt, u.nm, 'RECAP', true,
-                        (u.use_val = 2), (u.use_val <> 2), u.use_val, CURRENT_TIMESTAMP
+                        false, true, u.use_val, CURRENT_TIMESTAMP
                     FROM UNNEST(
                         CAST(:rts AS text[]),
                         CAST(:nms AS text[]),
@@ -729,28 +729,13 @@ class OpenLabRecapRepo:
                     f"""
                     UPDATE {test_tbl} m
                     SET infinity_test_use = u.use_val,
-                        is_calculated = CASE
-                            WHEN u.use_val = 2 AND COALESCE(m.source, '') <> 'MANUAL' THEN true
-                            ELSE m.is_calculated
-                        END,
-                        is_billable = CASE
-                            WHEN u.use_val = 2 AND COALESCE(m.source, '') <> 'MANUAL' THEN false
-                            ELSE m.is_billable
-                        END,
                         updated_at = CURRENT_TIMESTAMP
                     FROM UNNEST(
                         CAST(:rts AS text[]),
                         CAST(:uses AS integer[])
                     ) AS u(rt, use_val)
                     WHERE m.r_tests = u.rt
-                      AND (
-                        m.infinity_test_use IS DISTINCT FROM u.use_val
-                        OR (
-                            u.use_val = 2
-                            AND COALESCE(m.source, '') <> 'MANUAL'
-                            AND (NOT m.is_calculated OR m.is_billable)
-                        )
-                      )
+                      AND m.infinity_test_use IS DISTINCT FROM u.use_val
                     """
                 ),
                 {"rts": rts, "uses": uses},

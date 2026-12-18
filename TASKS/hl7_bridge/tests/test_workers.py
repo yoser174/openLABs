@@ -9,6 +9,7 @@ import pytest
 from hl7_bridge.domain.models import ValidatorDoctor
 from hl7_bridge.domain.validator_router import ValidatorRouter
 from hl7_bridge.transport.mllp_client import MLLPClient
+from hl7_bridge.transport.outbox import OutboxWriter
 from hl7_bridge.workers.cancel_worker import CancelWorker
 from hl7_bridge.workers.order_worker import OrderWorker
 from tests.conftest import (
@@ -283,3 +284,146 @@ def test_workers_require_mllp_when_infinity_enabled(tmp_path):
 
     with pytest.raises(ValueError, match="mllp_client is required"):
         CancelWorker(settings, simrs, openlab, router, mllp_client=None)
+
+
+def test_workers_require_outbox_when_file_transport_enabled(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    router = ValidatorRouter(openlab)
+    settings = make_test_settings(tmp_path, transport="file")
+
+    with pytest.raises(ValueError, match="outbox_writer is required"):
+        OrderWorker(settings, simrs, openlab, router, mllp_client=None)
+
+    with pytest.raises(ValueError, match="outbox_writer is required"):
+        CancelWorker(settings, simrs, openlab, router, mllp_client=None)
+
+
+def test_order_worker_file_transport_writes_orm_without_mllp(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [ValidatorDoctor("ATD", "dr. A", "SIP1", "K1")]
+    t1 = datetime(2026, 11, 18, 10, 0, 0)
+    t_old = datetime(2025, 5, 1, 8, 0, 0)
+    simrs.active_orders["REG_FILE"] = make_sample_order("REG_FILE", sysdatetime=t1)
+    resend_order = make_sample_order("REG_RESEND", sysdatetime=t_old)
+    resend_order.order_number = "ON2625000001"
+    simrs.active_orders["REG_RESEND"] = resend_order
+    openlab.resend_queue.append("REG_RESEND")
+
+    settings = make_test_settings(tmp_path, transport="file")
+    outbox = OutboxWriter(settings.resolved_outbox_dir(tmp_path))
+    worker = OrderWorker(
+        settings,
+        simrs,
+        openlab,
+        ValidatorRouter(openlab),
+        mllp_client=None,
+        outbox_writer=outbox,
+    )
+    stats = worker.run_once()
+
+    assert stats.bridged == 1
+    assert stats.resends == 1
+    outbox_dir = tmp_path / "hl7_outbox"
+    data = (outbox_dir / "ON2611180001_NW.hl7").read_bytes()
+    assert data.startswith(b"MSH|^~\\&|SIMRS|FATMAWATI|LAB|LAB|")
+    assert b"ORM^O01" in data
+    assert b"OBR|1|0000000001|ON2611180001|9043^Hematologi Lengkap|" in data
+    assert not data.endswith(b"\n")
+    assert (outbox_dir / "ON2625000001_NW.hl7").is_file()
+    assert "REG_FILE" in openlab.worklist_headers
+    assert openlab.resend_queue == []
+    # File mode does not consume Infinity validators.
+    assert openlab.get_validator_counts(date.today()) == {}
+
+
+def test_order_worker_both_transport_writes_orm_file_and_sends_oml(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [ValidatorDoctor("ATD", "dr. A", "SIP1", "K1")]
+    simrs.active_orders["REG_BOTH"] = make_sample_order(
+        "REG_BOTH", sysdatetime=datetime(2026, 11, 18, 10, 0, 0)
+    )
+
+    with LoopbackMLLPServer() as srv:
+        settings = make_test_settings(tmp_path, order_port=srv.port, transport="both")
+        outbox = OutboxWriter(settings.resolved_outbox_dir(tmp_path))
+        with MLLPClient(srv.host, srv.port) as mllp:
+            worker = OrderWorker(
+                settings,
+                simrs,
+                openlab,
+                ValidatorRouter(openlab),
+                mllp,
+                outbox_writer=outbox,
+            )
+            stats = worker.run_once()
+
+    assert stats.bridged == 1
+    data = (tmp_path / "hl7_outbox" / "ON2611180001_NW.hl7").read_bytes()
+    assert b"ORM^O01" in data
+    assert "OML^O21" in srv.received_messages[0]
+
+
+def test_order_worker_file_write_failure_flushes_prefix(tmp_path, monkeypatch):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    t1 = datetime(2026, 11, 18, 10, 0, 0)
+    t2 = datetime(2026, 11, 18, 10, 1, 0)
+    simrs.active_orders["REG_A1"] = make_sample_order("REG_A1", sysdatetime=t1)
+    simrs.active_orders["REG_A2"] = make_sample_order("REG_A2", sysdatetime=t2)
+
+    settings = make_test_settings(tmp_path, transport="file")
+    outbox = OutboxWriter(settings.resolved_outbox_dir(tmp_path))
+    real_write = outbox.write
+    calls: list[str] = []
+
+    def flaky(message, *, order_key, control_code):
+        calls.append(order_key)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        return real_write(message, order_key=order_key, control_code=control_code)
+
+    monkeypatch.setattr(outbox, "write", flaky)
+    worker = OrderWorker(
+        settings,
+        simrs,
+        openlab,
+        ValidatorRouter(openlab),
+        mllp_client=None,
+        outbox_writer=outbox,
+    )
+
+    with pytest.raises(OSError):
+        worker.run_once()
+
+    assert openlab.persist_batch_calls == 1
+    assert openlab.watermarks["order_new"] == (t1, "REG_A1")
+    assert "REG_A1" in openlab.worklist_headers
+    assert "REG_A2" not in openlab.worklist_headers
+
+
+def test_cancel_worker_file_transport_writes_xo_file(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    cancel_order = make_sample_order("REG_XO_FILE", sysdatetime=datetime(2026, 11, 18, 11, 0, 0))
+    cancel_order.items = [cancel_order.items[0]]
+    simrs.cancelled_orders["REG_XO_FILE"] = cancel_order
+
+    settings = make_test_settings(tmp_path, transport="file")
+    outbox = OutboxWriter(settings.resolved_outbox_dir(tmp_path))
+    worker = CancelWorker(
+        settings,
+        simrs,
+        openlab,
+        ValidatorRouter(openlab),
+        mllp_client=None,
+        outbox_writer=outbox,
+    )
+    stats = worker.run_once()
+
+    assert stats.cancelled == 1
+    data = (tmp_path / "hl7_outbox" / "ON2611180001_XO.hl7").read_bytes()
+    assert b"ORM^O01" in data
+    assert b"ORC|XO|REG_XO_FILE|" in data

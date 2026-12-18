@@ -270,7 +270,8 @@ begin
       'update pasien set tanggal_akhir_periksa=now(),jumlah_periksa=jumlah_periksa+1,jumlah_amount=jumlah_amount + '
       + FloatToStr(StrToFloat(StringReplace(edPembayaran.Text, ',', '',
       [rfReplaceAll]))) + ' where id = :id ';
-    QSave.ParamByName('id').Value := frmFODaftar.edPasienId.Text;
+    QSave.ParamByName('id').AsInteger :=
+      StrToIntDef(frmFODaftar.edPasienId.Text, 0);
     QSave.ExecSQL;
 
     QSave.Params.Clear;
@@ -279,14 +280,15 @@ begin
       'update dokter set tanggal_pasien_terakhir=now(),total_pasien=total_pasien+1, total_amount=total_amount + '
       + FloatToStr(StrToFloat(StringReplace(edPembayaran.Text, ',', '',
       [rfReplaceAll]))) + ' where id = :id ';
-    QSave.ParamByName('id').Value := frmFODaftar.edDokterId.Text;
+    QSave.ParamByName('id').AsInteger :=
+      StrToIntDef(frmFODaftar.edDokterId.Text, 0);
     QSave.ExecSQL;
 
     QSave.Params.Clear;
     QSave.Params.Add.Name := 'id';
     QSave.SQL.Text :=
-      'UPDATE order_header h, dokter d SET h.dokter_discount = d.discount WHERE h.dokter_id = d.id and h.id = :id ';
-    QSave.ParamByName('id').Value := order_hdr_id;
+      'UPDATE order_header SET dokter_discount = d.discount FROM dokter d WHERE order_header.dokter_id = d.id and order_header.id = :id ';
+    QSave.ParamByName('id').AsInteger := order_hdr_id;
     QSave.ExecSQL;
   end;
 end;
@@ -356,8 +358,8 @@ begin
       'select n.*,s.konversi from nilai_normal n  left join satuan_umur s on n.umur_satuan_id = s.id '
       + ' where n.test_id::text = :test_id and n.jenis_kelamin_id = :jenis_kelamin_id order by flg_kelamin_umur desc, flg_umur desc, flg_kelamin desc ,flg_text desc';
     QSave2.ParamByName('test_id').Value := test_id;
-    QSave2.ParamByName('jenis_kelamin_id').Value :=
-      frmFODaftar.edJenisKelaminId.Text;
+    QSave2.ParamByName('jenis_kelamin_id').AsInteger :=
+      StrToIntDef(frmFODaftar.edJenisKelaminId.Text, 0);
     QSave2.Active := True;
     if QSave2.RecordCount > 0 then
     begin
@@ -403,7 +405,7 @@ begin
     QSave2.ParamByName('header_id').Value := order_header_id;
     QSave2.ParamByName('test_id').Value := test_id;
     QSave2.ParamByName('test_kode').Value := kode;
-    QSave2.ParamByName('level').Value := level;
+    QSave2.ParamByName('level').AsInteger := StrToIntDef(level, 0);
     QSave2.ParamByName('cetak_nota').Value := cetak_nota;
     QSave2.ParamByName('cetak_hasil').Value := cetak_hasil;
     QSave2.ParamByName('ada_hasil').Value := ada_hasil;
@@ -414,11 +416,13 @@ begin
     QSave2.ParamByName('hasil_si').Value := '';
     QSave2.ParamByName('flg_susul').Value := 'N';
     // QSave2.ParamByName('tanggal_susul').Value := '';
-    QSave2.ParamByName('urgency_id').Value := '1';
-    QSave2.ParamByName('status_id').Value := '1';
+    QSave2.ParamByName('urgency_id').AsInteger := 1;
+    QSave2.ParamByName('status_id').AsInteger := 1;
     QSave2.ParamByName('nilai_normal_auto').Value := nilai_normal_auto;
-    QSave2.ParamByName('nilai_normal_min').Value := nilai_normal_min;
-    QSave2.ParamByName('nilai_normal_max').Value := nilai_normal_max;
+    QSave2.ParamByName('nilai_normal_min').AsFloat :=
+      StrToFloatDef(nilai_normal_min, 0);
+    QSave2.ParamByName('nilai_normal_max').AsFloat :=
+      StrToFloatDef(nilai_normal_max, 0);
     QSave2.ParamByName('rujukan').Value := rujukan;
     QSave2.ExecSQL;
   end;
@@ -541,8 +545,8 @@ begin
             frmBayar.order_id;
           frmBayar.cmdLogging.ParamByName('order_status_id').AsInteger := 1;
           // Baru
-          frmBayar.cmdLogging.ParamByName('user_id').AsString :=
-            UniMainModule.UserId;
+          frmBayar.cmdLogging.ParamByName('user_id').AsInteger :=
+            StrToIntDef(UniMainModule.UserId, 0);
           frmBayar.cmdLogging.ParamByName('keterangan').AsString :=
             'Tambah pemeriksaan : ' + test_kode + ' (' + nama_test + ')';
           frmBayar.cmdLogging.Execute();
@@ -582,16 +586,16 @@ begin
       'UPDATE order_header SET sub_total=:sub_total,disc_pct=:disc_pct,disc_amount=:disc_amount,total=:total,tagihan=:tagihan,flgLunas=:flgLunas '
       + ' WHERE id = :id ';
     frmBayar.FDcmd.ParamByName('id').Value := lid;
-    frmBayar.FDcmd.ParamByName('sub_total').Value :=
-      StringReplace(frmFODaftar.edSubTotal.Text, ',', '', [rfReplaceAll]);
-    frmBayar.FDcmd.ParamByName('disc_pct').Value :=
-      StringReplace(frmFODaftar.edDiscount.Text, ',', '', [rfReplaceAll]);;
-    frmBayar.FDcmd.ParamByName('disc_amount').Value :=
-      StringReplace(frmFODaftar.edDiscAmount.Text, ',', '', [rfReplaceAll]);
-    frmBayar.FDcmd.ParamByName('total').Value :=
-      StringReplace(frmFODaftar.edTOtal.Text, ',', '', [rfReplaceAll]);
-    frmBayar.FDcmd.ParamByName('tagihan').Value :=
-      StringReplace(frmBayar.edTagihan.Text, ',', '', [rfReplaceAll]);
+    frmBayar.FDcmd.ParamByName('sub_total').AsFloat := StrToFloatDef(
+      StringReplace(frmFODaftar.edSubTotal.Text, ',', '', [rfReplaceAll]), 0);
+    frmBayar.FDcmd.ParamByName('disc_pct').AsFloat := StrToFloatDef(
+      StringReplace(frmFODaftar.edDiscount.Text, ',', '', [rfReplaceAll]), 0);
+    frmBayar.FDcmd.ParamByName('disc_amount').AsFloat := StrToFloatDef(
+      StringReplace(frmFODaftar.edDiscAmount.Text, ',', '', [rfReplaceAll]), 0);
+    frmBayar.FDcmd.ParamByName('total').AsFloat := StrToFloatDef(
+      StringReplace(frmFODaftar.edTOtal.Text, ',', '', [rfReplaceAll]), 0);
+    frmBayar.FDcmd.ParamByName('tagihan').AsFloat := StrToFloatDef(
+      StringReplace(frmBayar.edTagihan.Text, ',', '', [rfReplaceAll]), 0);
     if frmBayar.edTagihan.Text = '0.00' then
       frmBayar.FDcmd.ParamByName('flgLunas').Value := 'Y'
     else
@@ -1061,10 +1065,12 @@ begin
       QSave.SQL.Text :=
         'insert into order_header(tanggal,pasien_id,dokter_id,tipe_pasien_id,tipe_hasil_id,nomor,sub_total,tagihan,disc_pct,disc_amount,total,flgLunas,cetak,urgency_id,ket_tgl_selesai,organisasi_id,lokasi_id) '
         + ' values(now(),:pasien_id,:dokter_id,:tipe_pasien_id,:tipe_hasil_id,:nomor,:sub_total,:tagihan,:disc_pct,:disc_amount,:total,:flgLunas,:cetak,:urgency_id,:ket_tgl_selesai,:organisasi_id,:lokasi_id)';
-      QSave.ParamByName('pasien_id').Value := frmFODaftar.edPasienId.Text;
-      QSave.ParamByName('dokter_id').Value := frmFODaftar.edDokterId.Text;
-      QSave.ParamByName('tipe_pasien_id').Value := '1';
-      QSave.ParamByName('tipe_hasil_id').Value := '1';
+      QSave.ParamByName('pasien_id').AsInteger :=
+        StrToIntDef(frmFODaftar.edPasienId.Text, 0);
+      QSave.ParamByName('dokter_id').AsInteger :=
+        StrToIntDef(frmFODaftar.edDokterId.Text, 0);
+      QSave.ParamByName('tipe_pasien_id').AsInteger := 1;
+      QSave.ParamByName('tipe_hasil_id').AsInteger := 1;
       QSave.ParamByName('nomor').Value := nomor;
       QSave.ParamByName('sub_total').Value :=
         StrToFloat(StringReplace(frmFODaftar.edSubTotal.Text, ',', '',
@@ -1084,11 +1090,13 @@ begin
       if StrToFloat(StringReplace(edTagihan.Text, ',', '', [rfReplaceAll])) > 0
       then
         QSave.ParamByName('flgLunas').Value := 'N';
-      QSave.ParamByName('cetak').Value := '0';
-      QSave.ParamByName('urgency_id').Value := '1';
+      QSave.ParamByName('cetak').AsInteger := 0;
+      QSave.ParamByName('urgency_id').AsInteger := 1;
       QSave.ParamByName('ket_tgl_selesai').Value := '';
-      QSave.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
-      QSave.ParamByName('lokasi_id').Value := UniMainModule.LokasiId;
+      QSave.ParamByName('organisasi_id').AsInteger :=
+        StrToIntDef(UniMainModule.OrganisasiId, 0);
+      QSave.ParamByName('lokasi_id').AsInteger :=
+        StrToIntDef(UniMainModule.LokasiId, 0);
       QSave.ExecSQL;
 
       if QSave.Active then
@@ -1240,9 +1248,9 @@ begin
       // tipe sample
       FDcmd.Params.Clear;
       FDcmd.Params.Add.Name := 'header_id';
-      FDcmd.ParamByName('header_id').Value := order_hdr_id;
+      FDcmd.ParamByName('header_id').AsInteger := order_hdr_id;
       FDcmd.Params.Add.Name := 'tipe_sample_id';
-      FDcmd.ParamByName('tipe_sample_id').Value := '1';
+      FDcmd.ParamByName('tipe_sample_id').AsInteger := 1;
       if frmFODaftar.cbTipeSample.Text <> '' then
         FDcmd.ParamByName('tipe_sample_id').Value :=
           frmFODaftar.QTipeSample.FieldByName('id').AsInteger;
@@ -1254,9 +1262,9 @@ begin
       // tipe pasien
       FDcmd.Params.Clear;
       FDcmd.Params.Add.Name := 'header_id';
-      FDcmd.ParamByName('header_id').Value := order_hdr_id;
+      FDcmd.ParamByName('header_id').AsInteger := order_hdr_id;
       FDcmd.Params.Add.Name := 'tipe_pasien_id';
-      FDcmd.ParamByName('tipe_pasien_id').Value := '1';
+      FDcmd.ParamByName('tipe_pasien_id').AsInteger := 1;
       if frmFODaftar.cbTipePasien.Text <> '' then
         FDcmd.ParamByName('tipe_pasien_id').Value :=
           frmFODaftar.QTipePasien.FieldByName('id').AsInteger;

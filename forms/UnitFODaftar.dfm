@@ -1459,7 +1459,7 @@
   object QTest: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'select id,kode,nama,CONCAT(kode,'#39' '#39',nama) kode_nama '
+      'select id,kode,nama,CAST(CONCAT(kode,'#39' '#39',nama) AS varchar(115)) kode_nama '
       'from test '
       'where '
       'ada_harga='#39'Y'#39' '

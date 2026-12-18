@@ -117,7 +117,7 @@ begin
   UniMainModule.FDConnection1.StartTransaction;
   try
     cmdInsert.ParamByName('nama').AsString := edNama.Text;
-    cmdInsert.ParamByName('umur').AsString := edUmur.Text;
+    cmdInsert.ParamByName('umur').AsInteger := edUmur.Value;
     cmdInsert.ParamByName('tanggal_lahir').AsString := edTglLahir.Text;
     cmdInsert.ParamByName('jenis_kelamin_id').AsInteger :=
       QKelamin.FieldByName('id').AsInteger;
@@ -125,8 +125,8 @@ begin
     cmdInsert.ParamByName('telepon').AsString := edTlp.Text;
     cmdInsert.ParamByName('handphone').AsString := edHp.Text;
     cmdInsert.ParamByName('fax').AsString := edFax.Text;
-    cmdInsert.ParamByName('organisasi_id').AsString :=
-      UniMainModule.OrganisasiId;
+    cmdInsert.ParamByName('organisasi_id').AsInteger :=
+      StrToIntDef(UniMainModule.OrganisasiId, 0);
     cmdInsert.Open();
 
     frmCariDokter.Close;

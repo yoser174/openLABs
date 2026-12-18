@@ -59,8 +59,16 @@ begin
     end;
     if cmdTambah.Active then
       cmdTambah.Active := false;
-    cmdTambah.ParamByName('parent_test_id').Value := parentId;
-    cmdTambah.ParamByName('child_test_id').Value := childId;
+    cmdTambah.CommandText.Text :=
+      'delete from test_concurrents where parent_test_id = :parent_test_id and child_test_id = :child_test_id';
+    cmdTambah.ParamByName('parent_test_id').AsInteger := parentId;
+    cmdTambah.ParamByName('child_test_id').AsInteger := childId;
+    cmdTambah.Execute();
+
+    cmdTambah.CommandText.Text :=
+      'insert into test_concurrents (parent_test_id,child_test_id) values (:parent_test_id,:child_test_id)';
+    cmdTambah.ParamByName('parent_test_id').AsInteger := parentId;
+    cmdTambah.ParamByName('child_test_id').AsInteger := childId;
     cmdTambah.Execute();
 
     if frmAdmTest.QConTest.Active then

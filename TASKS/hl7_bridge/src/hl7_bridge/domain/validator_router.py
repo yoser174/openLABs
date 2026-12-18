@@ -43,8 +43,8 @@ class ValidatorRouter:
 
     @staticmethod
     def pool_for_unit(kd_poli: str) -> PoolType:
-        """Select ``jaga`` for 24-hour / IGH units and ``dpjp`` otherwise."""
-        if kd_poli in ("LAB24JAM", "IGH"):
+        """Select ``jaga`` for 24-hour / IGH units (``460``/``458``) and ``dpjp`` otherwise."""
+        if kd_poli in ("460", "458"):
             return "jaga"
         return "dpjp"
 

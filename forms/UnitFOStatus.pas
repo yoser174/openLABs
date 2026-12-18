@@ -169,8 +169,8 @@ begin
               cmdAmbilHasil.Active := False;
             cmdAmbilHasil.ParamByName('id').AsInteger :=
               qStatus.FieldByName('id').AsInteger;
-            cmdAmbilHasil.ParamByName('user_ambil_hasil').AsString :=
-              UniMainModule.UserId;
+            cmdAmbilHasil.ParamByName('user_ambil_hasil').AsInteger :=
+              StrToIntDef(UniMainModule.UserId, 0);
             cmdAmbilHasil.Active := True;
             refreshData();
           end;

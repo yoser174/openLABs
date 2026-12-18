@@ -28,7 +28,8 @@ begin
     Q.Params.Add.name := 'name';
     Q.Params.Add.name := 'organisasi_id';
     Q.ParamByName('name').value := name;
-    Q.ParamByName('organisasi_id').value := UniMainModule.OrganisasiId;
+    Q.ParamByName('organisasi_id').AsInteger :=
+      StrToIntDef(UniMainModule.OrganisasiId, 0);
     Q.SQL.Text :=
       'select * from parameters where name = :name and organisasi_id = :organisasi_id ';
     Q.Open;
@@ -57,20 +58,26 @@ begin
     Q.Params.Add.name := 'value';
     Q.Params.Add.name := 'organisasi_id';
     Q.ParamByName('name').value := name;
-    Q.ParamByName('value').value := value;
-    Q.ParamByName('organisasi_id').value := UniMainModule.OrganisasiId;
+    Q.ParamByName('organisasi_id').AsInteger :=
+      StrToIntDef(UniMainModule.OrganisasiId, 0);
+    if mode_num = 1 then
+      Q.ParamByName('value').AsFloat := StrToFloatDef(value, 0)
+    else
+      Q.ParamByName('value').AsString := value;
+
+    Q.CommandText.Text :=
+      'delete from parameters where name = :name and organisasi_id = :organisasi_id ';
+    Q.Execute;
+
     if mode_num = 1 then
       Q.CommandText.Text :=
-        'delete from parameters where name = :name and organisasi_id = :organisasi_id; '
-        + 'insert parameters(name,value_num,organisasi_id) values (:name,:value,:organisasi_id)'
+        'insert parameters(name,value_num,organisasi_id) values (:name,:value,:organisasi_id)'
     else if mode_num = 0 then
       Q.CommandText.Text :=
-        'delete from parameters where name = :name and organisasi_id = :organisasi_id; '
-        + 'insert parameters(name,value_char,organisasi_id) values (:name,:value,:organisasi_id)'
+        'insert parameters(name,value_char,organisasi_id) values (:name,:value,:organisasi_id)'
     else
       Q.CommandText.Text :=
-        'delete from parameters where name = :name and organisasi_id = :organisasi_id; '
-        + 'insert parameters(name,value_text,organisasi_id) values (:name,:value,:organisasi_id)';
+        'insert parameters(name,value_text,organisasi_id) values (:name,:value,:organisasi_id)';
     Q.Execute;
   finally
     Q.Free;

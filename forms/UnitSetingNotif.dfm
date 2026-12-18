@@ -54,13 +54,11 @@ object frmSetingNotif: TfrmSetingNotif
     CommandText.Strings = (
       
         'DELETE from user_parameters WHERE user_id = :user_id AND name = ' +
-        #39'NOTIFIKASI_TIMOUT'#39';'
-      
-        'INSERT INTO user_parameters(user_id,name,value) VALUES (:user_id' +
-        ','#39'NOTIFIKASI_TIMOUT'#39',:value);')
+        #39'NOTIFIKASI_TIMOUT'#39)
     ParamData = <
       item
         Name = 'USER_ID'
+        DataType = ftInteger
         ParamType = ptInput
         Value = Null
       end

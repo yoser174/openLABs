@@ -152,8 +152,8 @@ begin
       char(13) + 'body [' + mmMessage.Lines.Text + ']';
 
     cmdSimpan.Params.Add.name := 'audit_user';
-    cmdSimpan.ParamByName('audit_user').Value :=
-      UniMainModule.UserId;
+    cmdSimpan.ParamByName('audit_user').AsInteger :=
+      StrToIntDef(UniMainModule.UserId, 0);
 
     cmdSimpan.CommandText.Text :=
       'insert into kirim_hasil_log(status,nomor,deskripsi,audit_user) ' +
@@ -329,8 +329,8 @@ begin
       QDetails.FieldByName('mail_file_name').AsString + ']';
 
     cmdSimpan.Params.Add.name := 'audit_user';
-    cmdSimpan.ParamByName('audit_user').Value :=
-      UniMainModule.UserId;
+    cmdSimpan.ParamByName('audit_user').AsInteger :=
+      StrToIntDef(UniMainModule.UserId, 0);
 
     cmdSimpan.CommandText.Text :=
       'insert into kirim_hasil_log(status,nomor,deskripsi,audit_user) ' +

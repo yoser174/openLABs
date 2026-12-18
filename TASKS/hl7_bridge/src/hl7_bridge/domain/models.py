@@ -60,6 +60,7 @@ class LabOrder:
     visit_number: str
     order_number: str
     no_urut_lab: str = "-"
+    nomor_lab: str = ""
     max_item_sysdatetime: datetime | None = None
     items: list[OrderItem] = field(default_factory=list)
 
@@ -102,6 +103,7 @@ class LabOrder:
             "rujukan": (self.nm_poli or "-")[:255],
             "alamat": (self.alamat or "-")[:255],
             "visit_number": (self.visit_number or "")[:50],
+            "nomor_lab": (self.nomor_lab or "")[:10] or None,
         }
 
     def to_worklist_tindakan_params(self) -> list[dict[str, object]]:
@@ -126,13 +128,13 @@ def resolve_lab_unit(
     """Map SIMRS ``registration_mapping.service_unit_id`` to OpenLab/Infinity ``(kd_poli, nm_poli)``."""
     su_str = str(rm_service_unit_id).strip() if rm_service_unit_id is not None else ""
     mapping = {
-        "458": ("IGH", "Lab Induk IGH"),
-        "460": ("LAB24JAM", "Lab 24 Jam"),
-        "459": ("MCU", "Lab MCU"),
-        "457": ("INDUKIRNA", "Lab Induk IRNA"),
-        "456": ("INDUKIRJ", "Lab Induk IRJ"),
+        "458": ("458", "Lab Induk IGH"),
+        "460": ("460", "Lab 24 Jam"),
+        "459": ("459", "Lab MCU"),
+        "457": ("457", "Lab Induk IRNA"),
+        "456": ("456", "Lab Induk IRJ"),
     }
-    return mapping.get(su_str, ("INDUKIRJ", "Lab Induk IRJ"))
+    return mapping.get(su_str, ("456", "Lab Induk IRJ"))
 
 
 def calculate_age_str(dob: date | None, order_dt: datetime) -> str:

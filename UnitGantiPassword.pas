@@ -82,7 +82,8 @@ begin
     updQuery.Active := False;
   updQuery.ParamByName('pass_lama').Value := edPassLama.Text;
   updQuery.ParamByName('pass_baru').Value := edPassBaru.Text;
-  updQuery.ParamByName('user_id').Value := UniMainModule.UserId;
+  updQuery.ParamByName('user_id').AsInteger :=
+    StrToIntDef(UniMainModule.UserId, 0);
   updQuery.ExecSQL;
 
   if updQuery.RowsAffected > 0 then

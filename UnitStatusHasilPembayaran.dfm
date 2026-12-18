@@ -513,9 +513,9 @@
     ParamData = <
       item
         Name = 'USER_AMBIL_HASIL'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end
       item
         Name = 'ID'

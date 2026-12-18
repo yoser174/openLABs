@@ -913,7 +913,8 @@ begin
     if QNotaCopy.Active then
       QNotaCopy.Active := False;
 
-    QNotaCopy.ParamByName('header_id').AsString := order_hdr_id;
+    QNotaCopy.ParamByName('header_id').AsInteger :=
+      StrToIntDef(order_hdr_id, 0);
     QNotaCopy.Active := True;
 
 //    frxRepNota.PrintOptions.ShowDialog := False;

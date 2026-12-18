@@ -22,6 +22,7 @@ object uniSampleReceive: TuniSampleReceive
       Width = 177
       Hint = ''
       Text = ''
+      CharCase = ecUppercase
       TabOrder = 1
       OnKeyPress = edSampleIDKeyPress
     end
@@ -326,8 +327,8 @@ object uniSampleReceive: TuniSampleReceive
         'varchar(100) as usia,'
       'tb.nama as tube'
       'from worklist_tindakan d'
-      'left join test t on t.kode = d.kd_tindakan'
-      'left join tubes tb on t.tube_id = tb.id'
+      'join v_test_label_tube m on m.test_kode = fn_label_kode(d.kd_tindakan)'
+      'join tubes tb on tb.id = m.tube_id'
       'left join worklist_header h on d.no_pendaftaran = h.no_pendaftaran'
       
         'where d.no_pendaftaran = left(:no_sid,12) and tb.kode = substr(:n' +

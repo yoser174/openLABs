@@ -6,6 +6,7 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -89,6 +90,18 @@ class Settings(BaseSettings):
     mllp_require_ack: bool = True
     mllp_encoding: str = "utf-8"
 
+    # --- Transport & File-Drop Outbox ---
+    transport: Literal["mllp", "file", "both"] = "mllp"
+    outbox_dir: Path = Path("hl7_outbox")
+    outbox_encoding: str = "utf-8"
+    outbox_filename_template: str = "{order_key}_{control_code}.hl7"
+    orm_sending_app: str = "SIMRS"
+    orm_sending_facility: str = "FATMAWATI"
+    orm_receiving_app: str = "LAB"
+    orm_receiving_facility: str = "LAB"
+    orm_pv1_patient_class: str = "I"
+    orm_pv1_admit_source: str = "ER"
+
     # --- Worker & Tuning ---
     poll_interval_order_sec: float = Field(default=5.0, ge=0.2)
     poll_interval_cancel_sec: float = Field(default=10.0, ge=0.2)
@@ -129,6 +142,28 @@ class Settings(BaseSettings):
             return self.log_dir
         root = base_dir if base_dir is not None else runtime_base_dir()
         return root / self.log_dir
+
+    def resolved_outbox_dir(self, base_dir: Path | None = None) -> Path:
+        """Resolve relative ``outbox_dir`` against ``base_dir`` or :func:`runtime_base_dir`."""
+        if self.outbox_dir.is_absolute():
+            return self.outbox_dir
+        root = base_dir if base_dir is not None else runtime_base_dir()
+        return root / self.outbox_dir
+
+    @property
+    def file_outbox_enabled(self) -> bool:
+        """True when ORM^O01 files should be written to the outbox folder."""
+        return self.transport in ("file", "both")
+
+    @property
+    def mllp_active(self) -> bool:
+        """True when MLLP TCP send to Infinity should run (transport + legacy enable flag)."""
+        return self.transport in ("mllp", "both") and self.infinity_enabled
+
+    @property
+    def bridge_active(self) -> bool:
+        """True when any outbound transport is active."""
+        return self.mllp_active or self.file_outbox_enabled
 
     def resolved_simrs_url(self) -> URL | str:
         """Build SQLAlchemy URL for the SIMRS bridging PostgreSQL database."""

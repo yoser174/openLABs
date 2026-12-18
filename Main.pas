@@ -1356,7 +1356,7 @@ begin
     Timeout := 2;
     if QTimeout.Active then
       QTimeout.Active := False;
-    QTimeout.ParamByName('user_id').Value := UniMainModule.UserId;
+    QTimeout.ParamByName('user_id').AsInteger := StrToIntDef(UniMainModule.UserId, 0);
     QTimeout.Active := True;
     if QTimeout.RecordCount > 0 then
       Timeout := QTimeout.FieldByName('value').AsInteger;
@@ -1365,7 +1365,7 @@ begin
 
     if QNotifList.Active then
       QNotifList.Active := False;
-    QNotifList.ParamByName('user_id').Value := UniMainModule.UserId;
+    QNotifList.ParamByName('user_id').AsInteger := StrToIntDef(UniMainModule.UserId, 0);
     QNotifList.Active := True;
 
     if QNotifList.RecordCount > 0 then
@@ -1376,7 +1376,7 @@ begin
         ValidateOn := '';
         if QNotif.Active then
           QNotif.Active := False;
-        QNotif.ParamByName('user_id').Value := UniMainModule.UserId;
+        QNotif.ParamByName('user_id').AsInteger := StrToIntDef(UniMainModule.UserId, 0);
         QNotif.ParamByName('noreg').Value :=
           QNotifList.FieldByName('noreg').AsString;
         QNotif.Active := True;

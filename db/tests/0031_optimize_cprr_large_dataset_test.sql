@@ -59,7 +59,7 @@ ON CONFLICT (test_id, r_tests) DO UPDATE SET
 INSERT INTO lis.worklist_header (no_pendaftaran, tanggal_terima)
 VALUES
   ('REG31-MATCH', '2099-02-10 08:00:00'),
-  ('REG31-MISMATCH', '2099-02-10 09:00:00')
+  ('REG31-MISM', '2099-02-10 09:00:00')
 ON CONFLICT (no_pendaftaran) DO UPDATE SET
   tanggal_terima = EXCLUDED.tanggal_terima;
 
@@ -86,7 +86,7 @@ VALUES
   -- 3) Single-row matched dengan rerun jum=2
   ('209902', 'REG31-MATCH',    'O31-3', 'OT31-MATCH2', 'T31_GLU',  'T31||A', '', 'Analyzer 31A', 'Glukosa 31', 2, 2, true,  1, 'PATIENT', true,  '1', 'SIMRS', 'ANALIS', 'R1:3'),
   -- 4) Order mismatch (ada di worklist_header, tidak ada tindakan)
-  ('209902', 'REG31-MISMATCH', 'O31-4', 'OT31-MISM',   'T31_GLU',  'T31||A', '', 'Analyzer 31A', 'Glukosa 31', 1, 1, true,  0, 'PATIENT', true,  '1', 'SIMRS', 'ANALIS', 'R1:4'),
+  ('209902', 'REG31-MISM', 'O31-4', 'OT31-MISM',   'T31_GLU',  'T31||A', '', 'Analyzer 31A', 'Glukosa 31', 1, 1, true,  0, 'PATIENT', true,  '1', 'SIMRS', 'ANALIS', 'R1:4'),
   -- 5) Unregistered no-patient
   ('209902', NULL,             'O31-5', 'OT31-UNREG',  'T31_GLU',  'T31||A', '', 'Analyzer 31A', 'Glukosa 31', 1, 0, false, 0, 'PATIENT', false, '',  '',      'CSUSER', 'R1:5'),
   -- 6) Unvalidated on instrument

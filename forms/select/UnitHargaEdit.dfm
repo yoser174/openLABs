@@ -88,29 +88,26 @@ object frmHargaEdit: TfrmHargaEdit
     Connection = UniMainModule.FDConnection1
     CommandText.Strings = (
       
-        'delete from harga where test_id = :test_id and tipe_pasien_id = ' +
-        ':tipe_pasien_id;'
-      
         'insert into harga (test_id,tipe_pasien_id,harga) values (:test_i' +
         'd,:tipe_pasien_id,:harga);')
     ParamData = <
       item
         Name = 'TEST_ID'
-        DataType = ftString
+        DataType = ftLargeint
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end
       item
         Name = 'TIPE_PASIEN_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end
       item
         Name = 'HARGA'
-        DataType = ftString
+        DataType = ftFloat
         ParamType = ptInput
-        Value = '1'
+        Value = 1
       end>
     Left = 296
     Top = 24

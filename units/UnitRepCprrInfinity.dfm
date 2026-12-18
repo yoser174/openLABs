@@ -37,7 +37,7 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       Hint = ''
       Text = ''
       TabOrder = 1
-      OnChange = OnFilterChanged
+      OnChange = cbPeriodeChange
       OnKeyPress = cbPeriodeKeyPress
     end
     object lblGroup: TUniLabel

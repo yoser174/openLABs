@@ -60,6 +60,19 @@ type
     UniButton2: TUniButton;
     btnNNBaru: TUniButton;
     UniButton4: TUniButton;
+    tsLabelTube: TUniTabSheet;
+    UniContainerPanel8: TUniContainerPanel;
+    UniLabel5: TUniLabel;
+    cbLabelTube: TUniDBLookupComboBox;
+    UniLabel6: TUniLabel;
+    edLabelQty: TUniNumberEdit;
+    btnLabelAdd: TUniButton;
+    btnLabelDel: TUniButton;
+    UniDBGrid4: TUniDBGrid;
+    QLabelTube: TFDQuery;
+    dsLabelTube: TDataSource;
+    QLabelTubeList: TFDQuery;
+    dsLabelTubeList: TDataSource;
     procedure UniFormBeforeShow(Sender: TObject);
     procedure edCariNamaChange(Sender: TObject);
     procedure UniDBGrid1CellClick(Column: TUniDBGridColumn);
@@ -70,11 +83,17 @@ type
     procedure btnSaveClick(Sender: TObject);
     procedure btnHargaClick(Sender: TObject);
     procedure UniSpeedButton2Click(Sender: TObject);
+    procedure btnLabelAddClick(Sender: TObject);
+    procedure btnLabelDelClick(Sender: TObject);
+    procedure UniDBGrid4CellClick(Column: TUniDBGridColumn);
   private
     { Private declarations }
+    FLabelTubeId: Integer;
     procedure LoadView();
     procedure DisplayValue();
+    procedure LoadLabelTubes();
     procedure DeleteHargaCallback(Sender: TComponent; Res: Integer);
+    procedure DeleteLabelTubeCallback(Sender: TComponent; Res: Integer);
   public
     { Public declarations }
   end;
@@ -141,7 +160,8 @@ begin
     if QCek.Active then
       QCek.Active := False;
     QCek.ParamByName('kode').Value := edKode.Text;
-    QCek.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
+    QCek.ParamByName('organisasi_id').AsInteger :=
+      StrToIntDef(UniMainModule.OrganisasiId, 0);
     QCek.Active := True;
     if QCek.RecordCount > 0 then
     begin
@@ -161,8 +181,8 @@ begin
       'INSERT INTO test (id,kode,nama,organisasi_id) VALUES (:kode,:kode,:nama,:organisasi_id)';
     cmdExec.ParamByName('kode').Value := edKode.Text;
     cmdExec.ParamByName('nama').Value := edNama.Text;
-    cmdExec.ParamByName('organisasi_id').Value :=
-      UniMainModule.OrganisasiId;
+    cmdExec.ParamByName('organisasi_id').AsInteger :=
+      StrToIntDef(UniMainModule.OrganisasiId, 0);
     cmdExec.execute();
   end;
 
@@ -204,11 +224,13 @@ begin
   cmdExec.ParamByName('kode').Value := edKode.Text;
   cmdExec.ParamByName('nama').Value := edNama.Text;
   // cmdExec.ParamByName('harga').Value := edHarga.Value;
-  cmdExec.ParamByName('tube_id').Value := QTubes.FieldByName('id').AsString;
+  cmdExec.ParamByName('tube_id').AsInteger :=
+    QTubes.FieldByName('id').AsInteger;
   cmdExec.ParamByName('abbreviation').Value := edAbbr.Text;
   cmdExec.ParamByName('flg_confidential').Value := confidential;
   cmdExec.ParamByName('ada_harga').Value := ada_harga;
-  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
+  cmdExec.ParamByName('organisasi_id').AsInteger :=
+    StrToIntDef(UniMainModule.OrganisasiId, 0);
 
   // ShowMessage(cmdExec.CommandText.Text);
   cmdExec.execute();
@@ -226,9 +248,15 @@ begin
           cmdExec.Active := False;
         cmdExec.Params.Clear;
         cmdExec.Params.Add.Name := 'id';
-        cmdExec.ParamByName('id').Value := QTest.FieldByName('id').AsString;
+        cmdExec.ParamByName('id').AsInteger :=
+          QTest.FieldByName('id').AsInteger;
         cmdExec.CommandText.Text :=
-          ' delete from harga where test_id::text = :id; delete from test where id = :id ;';
+          'delete from harga where test_id::text = cast(:id as text)';
+        cmdExec.execute();
+        cmdExec.CommandText.Text :=
+          'delete from test where id = :id';
+        cmdExec.ParamByName('id').AsInteger :=
+          QTest.FieldByName('id').AsInteger;
         cmdExec.execute();
         LoadView;
         DisplayValue;
@@ -273,8 +301,23 @@ begin
     QNilaiNormal.ParamByName('test_id').Value :=
       QTest.FieldByName('id').AsString;
     QNilaiNormal.Active := True;
-  end;
 
+    LoadLabelTubes();
+  end
+  else if QLabelTube.Active then
+    QLabelTube.Active := False;
+
+end;
+
+procedure TfrmAdmTest.LoadLabelTubes();
+begin
+  if QLabelTube.Active then
+    QLabelTube.Active := False;
+  if (not QTest.Active) or (QTest.RecordCount = 0) then
+    exit;
+  QLabelTube.ParamByName('test_kode').Value :=
+    UpperCase(Trim(QTest.FieldByName('kode').AsString));
+  QLabelTube.Active := True;
 end;
 
 procedure TfrmAdmTest.edCariNamaChange(Sender: TObject);
@@ -331,6 +374,13 @@ begin
   QTubes.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
   QTubes.Active := True;
 
+  if QLabelTubeList.Active then
+    QLabelTubeList.Active := False;
+  QLabelTubeList.ParamByName('organisasi_id').Value :=
+    UniMainModule.OrganisasiId;
+  QLabelTubeList.Active := True;
+
+  edLabelQty.Value := 1;
   pcAddConf.ActivePage := tsGeneral;
 
   // frmAdmTest.Caption := UniApplication.Cookies.GetCookie('OrganisasiId');
@@ -344,6 +394,10 @@ begin
   // edHarga.Text := '';
   edAbbr.Text := '';
   edKode.SetFocus;
+  if QLabelTube.Active then
+    QLabelTube.Active := False;
+  cbLabelTube.ItemIndex := -1;
+  edLabelQty.Value := 1;
 end;
 
 procedure TfrmAdmTest.UniSpeedButton2Click(Sender: TObject);
@@ -351,6 +405,82 @@ begin
   frmSelTest.exclude := QTest.FieldByName('id').AsString;
   frmSelTest.parent_test_id := QTest.FieldByName('id').AsString;
   frmSelTest.ShowModal;
+end;
+
+procedure TfrmAdmTest.btnLabelAddClick(Sender: TObject);
+var
+  qty: Integer;
+begin
+  if (not QTest.Active) or (QTest.RecordCount = 0) then
+  begin
+    ShowMessage('Pilih test terlebih dahulu.');
+    exit;
+  end;
+
+  if (cbLabelTube.Text = '') or VarIsNull(cbLabelTube.KeyValue) or
+    VarIsEmpty(cbLabelTube.KeyValue) then
+  begin
+    ShowMessage('Pilih tabung label.');
+    cbLabelTube.SetFocus;
+    exit;
+  end;
+
+  qty := Round(edLabelQty.Value);
+  if qty < 1 then
+    qty := 1;
+  if qty > 99 then
+    qty := 99;
+
+  if cmdExec.Active then
+    cmdExec.Active := False;
+  cmdExec.Params.Clear;
+  cmdExec.Params.Add.Name := 'test_kode';
+  cmdExec.Params.Add.Name := 'tube_id';
+  cmdExec.Params.Add.Name := 'qty';
+  cmdExec.CommandText.Text :=
+    'insert into test_label_tube (test_kode,tube_id,qty) ' +
+    'values (:test_kode,:tube_id,:qty) ' +
+    'on conflict (test_kode,tube_id) do update ' +
+    'set qty = excluded.qty, updated_at = now()';
+  cmdExec.ParamByName('test_kode').Value :=
+    UpperCase(Trim(QTest.FieldByName('kode').AsString));
+  cmdExec.ParamByName('tube_id').Value := cbLabelTube.KeyValue;
+  cmdExec.ParamByName('qty').Value := qty;
+  cmdExec.execute();
+
+  LoadLabelTubes();
+end;
+
+procedure TfrmAdmTest.DeleteLabelTubeCallback(Sender: TComponent; Res: Integer);
+begin
+  if Res <> mrYes then
+    exit;
+  if cmdExec.Active then
+    cmdExec.Active := False;
+  cmdExec.Params.Clear;
+  cmdExec.Params.Add.Name := 'id';
+  cmdExec.ParamByName('id').Value := FLabelTubeId;
+  cmdExec.CommandText.Text := 'delete from test_label_tube where id = :id';
+  cmdExec.execute();
+  FLabelTubeId := 0;
+  LoadLabelTubes();
+end;
+
+procedure TfrmAdmTest.btnLabelDelClick(Sender: TObject);
+begin
+  if (not QLabelTube.Active) or (QLabelTube.RecordCount = 0) then
+    exit;
+  FLabelTubeId := QLabelTube.FieldByName('id').AsInteger;
+  MessageDlg('Hapus label tabung (' + QLabelTube.FieldByName('tube').AsString +
+    ') ?', mtConfirmation, mbYesNo, DeleteLabelTubeCallback);
+end;
+
+procedure TfrmAdmTest.UniDBGrid4CellClick(Column: TUniDBGridColumn);
+begin
+  if QLabelTube.RecordCount = 0 then
+    exit;
+  cbLabelTube.KeyValue := QLabelTube.FieldByName('tube_id').Value;
+  edLabelQty.Value := QLabelTube.FieldByName('qty').AsInteger;
 end;
 
 end.

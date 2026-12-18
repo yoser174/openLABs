@@ -141,8 +141,8 @@ begin
           begin
             if cmdDelete.Active then
               cmdDelete.Active := False;
-            cmdDelete.ParamByName('id').AsString :=
-              qPending.FieldByName('id').AsString;
+            cmdDelete.ParamByName('id').AsInteger :=
+              qPending.FieldByName('id').AsInteger;
             cmdDelete.Execute();
             refreshData();
           end;
@@ -171,8 +171,8 @@ begin
             // pasien
             if QPasien.Active then
               QPasien.Active := False;
-            QPasien.ParamByName('pasien_id').AsString :=
-              qPending.FieldByName('pasien_id').AsString;
+            QPasien.ParamByName('pasien_id').AsInteger :=
+              qPending.FieldByName('pasien_id').AsInteger;
             QPasien.Active := True;
 
             // isi data pasien
@@ -213,12 +213,12 @@ begin
   }
   if cmdInsert.Active then
     cmdInsert.Active := False;
-  cmdInsert.ParamByName('pasien_id').AsString := edPasienId.Text;
-  cmdInsert.ParamByName('tanggal').AsString :=
-    FormatDateTime('yyyy-MM-dd HH:mm:ss', dtpWaktuAmbil.DateTime);
+  cmdInsert.ParamByName('pasien_id').AsInteger :=
+    StrToIntDef(edPasienId.Text, 0);
+  cmdInsert.ParamByName('tanggal').AsDateTime := dtpWaktuAmbil.DateTime;
   cmdInsert.ParamByName('catatan').AsString := mmIsiCatatan.Lines.Text;
-  cmdInsert.ParamByName('isi_user_id').AsString :=
-    UniMainModule.UserId;
+  cmdInsert.ParamByName('isi_user_id').AsInteger :=
+    StrToIntDef(UniMainModule.UserId, 0);
   cmdInsert.Execute();
   refreshData();
   btnCancelClick(self);
@@ -273,10 +273,10 @@ begin
           begin
             if cmdAmbil.Active then
               cmdAmbil.Active := False;
-            cmdAmbil.ParamByName('user_id').AsString :=
-              UniMainModule.UserId;
-            cmdAmbil.ParamByName('id').AsString :=
-              qPending.FieldByName('id').AsString;
+            cmdAmbil.ParamByName('user_id').AsInteger :=
+              StrToIntDef(UniMainModule.UserId, 0);
+            cmdAmbil.ParamByName('id').AsInteger :=
+              qPending.FieldByName('id').AsInteger;
             cmdAmbil.Execute();
             refreshData();;
           end;

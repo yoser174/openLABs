@@ -179,11 +179,15 @@ var
 begin
   tmp := StringReplace(EncodeFile(file_name), sLineBreak, '"+'#10 + '"',
     [rfReplaceAll]);
-  // 178x252 mm = 120% A5 (148x210), sama dengan hasil cetak manual scale 120; QZ men-skala konten PDF ke size ini.
+  // Form kertas = default driver dot matrix (continuous form terpasang), bukan size
+  // custom: page size selain form fisik membuat feed meleset dari perforasi (kertas
+  // ngegulung). Area cetak dipatok 7 x 9.92 in lewat pageWidth/pageHeight, yaitu
+  // 120% A5 (148x210 mm) - ukuran yang sama dengan hasil cetak manual scale 120.
+  // Nearest-neighbor mematikan anti-alias agar teks tajam di dot matrix 180 dpi.
   js := 'function print() { ' + ' var config = qz.configs.create("' + printer +
   // '", { size: {width: 148, height: 210 } , units: "mm" }); ' +
-    '", { size: {width: 178, height: 252 } , units: "mm" }); ' +
-    ' var data = [{ type: "pdf",format:"base64", data: "' + tmp + '" }]; ' +
+    '", { size: null, margins: null, units: "in", interpolation: "nearest-neighbor" }); ' +
+    ' var data = [{ type: "pdf",format:"base64", data: "' + tmp + '", options: { pageWidth: 7, pageHeight: 9.92 } }]; ' +
     ' qz.print(config, data).catch(function(e) { console.error(e);}); ' + ' } '
     + '  if (qz.websocket.isActive()) {  print(); }  else { qz.websocket.connect().then(function() { print();});}  ';
 

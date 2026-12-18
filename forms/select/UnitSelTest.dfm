@@ -77,12 +77,8 @@ object frmSelTest: TfrmSelTest
     Connection = UniMainModule.FDConnection1
     CommandText.Strings = (
       
-        'delete from test_concurrents where parent_test_id = :parent_test' +
-        '_id'
-      'and child_test_id = :child_test_id;'
-      ''
-      'insert into test_concurrents (parent_test_id,child_test_id) '
-      'values (:parent_test_id,:child_test_id) ;')
+        'insert into test_concurrents (parent_test_id,child_test_id) '
+      'values (:parent_test_id,:child_test_id)')
     ParamData = <
       item
         Name = 'PARENT_TEST_ID'

@@ -18,14 +18,14 @@ from hl7_bridge.domain.models import (
 @pytest.mark.parametrize(
     ("rm_su", "expected"),
     [
-        ("458", ("IGH", "Lab Induk IGH")),
-        (458, ("IGH", "Lab Induk IGH")),
-        ("460", ("LAB24JAM", "Lab 24 Jam")),
-        ("459", ("MCU", "Lab MCU")),
-        ("457", ("INDUKIRNA", "Lab Induk IRNA")),
-        ("456", ("INDUKIRJ", "Lab Induk IRJ")),
-        (None, ("INDUKIRJ", "Lab Induk IRJ")),
-        ("999999", ("INDUKIRJ", "Lab Induk IRJ")),
+        ("458", ("458", "Lab Induk IGH")),
+        (458, ("458", "Lab Induk IGH")),
+        ("460", ("460", "Lab 24 Jam")),
+        ("459", ("459", "Lab MCU")),
+        ("457", ("457", "Lab Induk IRNA")),
+        ("456", ("456", "Lab Induk IRJ")),
+        (None, ("456", "Lab Induk IRJ")),
+        ("999999", ("456", "Lab Induk IRJ")),
     ],
 )
 def test_resolve_lab_unit(rm_su, expected):
@@ -56,7 +56,7 @@ def test_postgresql_column_truncation_and_types():
         alamat="Z" * 300,
         no_hp="08123",
         email="",
-        kd_poli="LAB24JAM",
+        kd_poli="460",
         nm_poli="P" * 300,
         ward_id="W01",
         ward_name="W" * 300,
@@ -133,7 +133,7 @@ def test_settings_simrs_postgresql_uses_psycopg_and_schema(monkeypatch):
     monkeypatch.setattr(engines, "create_engine", spy_create_engine)
     assert engines.create_simrs_engine(s) == "fake-engine"
     assert captured["kwargs"]["connect_args"] == {
-        "options": "-csearch_path=bridging_lis,public",
+        "options": "-csearch_path=bridging_lis,public -cdefault_transaction_read_only=on",
         "prepare_threshold": 1,
     }
 
@@ -218,7 +218,7 @@ def test_simrs_repo_queries_are_postgresql_compatible():
     cancel_orders = repo.fetch_orders_by_reg_nos(["012611230001"], cancelled=True)
 
     assert len(active_orders) == 1
-    assert active_orders[0].kd_poli == "IGH"
+    assert active_orders[0].kd_poli == "458"
     assert active_orders[0].diagnosa == "Demam"
     assert active_orders[0].norm == "00123456"
     assert len(cancel_orders) == 1

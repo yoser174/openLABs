@@ -68,6 +68,7 @@ if /I "%MODE%"=="onefile" (
 
 copy /Y ".env.example" "dist\hl7-bridge-portable\.env.example" >nul
 copy /Y "scripts\simrs_recommended_indexes.sql" "dist\hl7-bridge-portable\simrs_recommended_indexes.sql" >nul
+copy /Y "scripts\simrs_readonly_schema_audit.sql" "dist\hl7-bridge-portable\simrs_readonly_schema_audit.sql" >nul
 copy /Y "%MIGRATION_SQL%" "dist\hl7-bridge-portable\migrations\0012_hl7_bridge.sql" >nul
 copy /Y "scripts\portable\*" "dist\hl7-bridge-portable\" >nul
 

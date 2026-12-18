@@ -60,7 +60,9 @@ end;
 procedure TfrmIsiHasil.cbHasilKeyDown(Sender: TObject; var Key: Word;
   Shift: TShiftState);
 var
-  iValue, hasil_tipe, last_id: integer;
+  iValue, hasil_tipe, last_id, iCode: integer;
+  dNum: Double;
+  sNum: string;
 begin
   val(cbHasil.Text, iValue, hasil_tipe);
   if hasil_tipe <> 0 then
@@ -72,9 +74,10 @@ begin
     begin
       cmdHasil.Params.Clear;
       cmdHasil.Params.Add.Name := 'hasil_tipe';
-      cmdHasil.ParamByName('hasil_tipe').Value := hasil_tipe;
+      cmdHasil.ParamByName('hasil_tipe').AsInteger := hasil_tipe;
       cmdHasil.Params.Add.Name := 'hasil_oleh';
-      cmdHasil.ParamByName('hasil_oleh').Value := UniMainModule.UserId;
+      cmdHasil.ParamByName('hasil_oleh').AsInteger :=
+        StrToIntDef(UniMainModule.UserId, 0);
 
       if hasil_tipe = 1 then
       begin
@@ -87,8 +90,12 @@ begin
       end
       else
       begin
+        sNum := StringReplace(cbHasil.Text, ',', '.', [rfReplaceAll]);
+        val(sNum, dNum, iCode);
+        if iCode <> 0 then
+          dNum := 0;
         cmdHasil.Params.Add.Name := 'result_num';
-        cmdHasil.ParamByName('result_num').Value := cbHasil.Text;
+        cmdHasil.ParamByName('result_num').AsFloat := dNum;
         cmdHasil.CommandText.Text :=
           'insert into order_detail_result(hasil_tipe,result_num,hasil_oleh,hasil_dt) '
           + ' values (:hasil_tipe,:result_num,:hasil_oleh,NOW())';

@@ -117,7 +117,9 @@ begin
     cmdExec.Active := False;
   cmdExec.ParamByName('kode').Value := edKode.Text;
   cmdExec.ParamByName('nama').Value := edNama.Text;
-  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
+  if cmdExec.Params.FindParam('organisasi_id') <> nil then
+    cmdExec.ParamByName('organisasi_id').AsInteger :=
+      StrToIntDef(UniMainModule.OrganisasiId, 0);
 
   cmdExec.Execute();
 

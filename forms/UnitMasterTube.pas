@@ -108,6 +108,12 @@ begin
     edNama.SetFocus;
     exit;
   end;
+  if Trim(cbSpecimen.Text) = '' then
+  begin
+    ShowMessage('Spesimen harus dipilih.');
+    cbSpecimen.SetFocus;
+    exit;
+  end;
 
   cmdExec.Params.Clear;
   cmdExec.Params.Add.Name := 'kode';
@@ -147,11 +153,12 @@ begin
     cmdExec.Active := False;
   cmdExec.ParamByName('kode').Value := edKode.Text;
   cmdExec.ParamByName('nama').Value := edNama.Text;
-  cmdExec.ParamByName('print_qty').Value := edPrintQty.Value;
-  cmdExec.ParamByName('specimen_id').Value := QSpecimen.FieldByName('id')
-    .AsInteger;
+  cmdExec.ParamByName('print_qty').AsInteger := Round(edPrintQty.Value);
+  cmdExec.ParamByName('specimen_id').AsInteger :=
+    QSpecimen.FieldByName('id').AsInteger;
   cmdExec.ParamByName('suffix').Value := edSuffix.Text;
-  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
+  cmdExec.ParamByName('organisasi_id').AsInteger :=
+    StrToIntDef(UniMainModule.OrganisasiId, 0);
 
   cmdExec.Execute();
 

@@ -29,14 +29,14 @@ def test_zero_and_single_doctor_shortcuts():
     router = ValidatorRouter(store, ttl_sec=300)
     today = date(2026, 11, 18)
 
-    doc, should_inc = router.select_validator("INDUKIRJ", today=today)
+    doc, should_inc = router.select_validator("456", today=today)
     assert doc.dokter_id == "-"
     assert should_inc is False
 
     only_doc = ValidatorDoctor("ATD", "dr. A", "SIP1", "K1")
     store.schedules["dpjp"] = [only_doc]
     router.invalidate()
-    doc, should_inc = router.select_validator("INDUKIRJ", today=today)
+    doc, should_inc = router.select_validator("456", today=today)
     assert doc == only_doc
     assert should_inc is False
 
@@ -55,32 +55,32 @@ def test_least_assigned_balancing_pool_routing_and_ttl_cache():
     today = date(2026, 11, 18)
 
     # First DPJP pick -> EWT (count 1 < 2) -> EWT becomes 2
-    d1, inc1 = router.select_validator("INDUKIRJ", today=today)
+    d1, inc1 = router.select_validator("456", today=today)
     assert d1.dokter_id == "EWT"
     assert inc1 is True
 
     # Second DPJP pick -> tie (ATD=2, EWT=2), alphabetical tie-break -> ATD -> ATD becomes 3
-    d2, inc2 = router.select_validator("MCU", today=today)
+    d2, inc2 = router.select_validator("459", today=today)
     assert d2.dokter_id == "ATD"
     assert inc2 is True
 
     # Third DPJP pick -> EWT (2 < 3)
-    d3, inc3 = router.select_validator("INDUKIRNA", today=today)
+    d3, inc3 = router.select_validator("457", today=today)
     assert d3.dokter_id == "EWT"
     assert inc3 is True
 
     # Rollback EWT back to 2 -> next pick should pick EWT again
     router.rollback_in_memory_increment(today, "EWT")
-    d4, _ = router.select_validator("INDUKIRJ", today=today)
+    d4, _ = router.select_validator("456", today=today)
     assert d4.dokter_id == "EWT"
 
     # Non-mutating dry-run pick
-    d5, inc5 = router.select_validator("INDUKIRJ", today=today, mutate=False)
+    d5, inc5 = router.select_validator("456", today=today, mutate=False)
     assert d5.dokter_id == "ATD"
     assert inc5 is False
 
-    # Jaga routing for LAB24JAM / IGH (single scheduled doctor -> no DB counter increment)
-    dj, incj = router.select_validator("LAB24JAM", today=today)
+    # Jaga routing for 460 / 458 (single scheduled doctor -> no DB counter increment)
+    dj, incj = router.select_validator("460", today=today)
     assert dj.dokter_id == "LID"
     assert incj is False
 
@@ -90,6 +90,6 @@ def test_least_assigned_balancing_pool_routing_and_ttl_cache():
 
     # Advance past TTL -> refreshes on next call
     now[0] = 500.0
-    router.select_validator("INDUKIRJ", today=today)
+    router.select_validator("456", today=today)
     assert store.schedule_calls == 3
     assert store.count_calls == 2

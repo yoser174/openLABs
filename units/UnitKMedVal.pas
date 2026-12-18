@@ -165,9 +165,9 @@ begin
   begin
     if cmdTechVal.Active then
       cmdTechVal.Active := False;
-    cmdTechVal.ParamByName('val_teknis_oleh').Value :=
-      UniMainModule.UserId;
-    cmdTechVal.ParamByName('id').Value :=
+    cmdTechVal.ParamByName('val_teknis_oleh').AsInteger :=
+      StrToIntDef(UniMainModule.UserId, 0);
+    cmdTechVal.ParamByName('id').AsInteger :=
       QDtl.FieldByName('order_detail_result_id').AsInteger;
     cmdTechVal.Execute();
     if QDtl.Active then
@@ -184,9 +184,9 @@ begin
   begin
     if cmdMedVal.Active then
       cmdMedVal.Active := False;
-    cmdMedVal.ParamByName('val_medis_oleh').Value :=
-      UniMainModule.UserId;
-    cmdMedVal.ParamByName('id').Value :=
+    cmdMedVal.ParamByName('val_medis_oleh').AsInteger :=
+      StrToIntDef(UniMainModule.UserId, 0);
+    cmdMedVal.ParamByName('id').AsInteger :=
       QDtl.FieldByName('order_detail_result_id').AsInteger;
     cmdMedVal.Execute();
     if QDtl.Active then

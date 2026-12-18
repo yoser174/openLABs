@@ -264,7 +264,7 @@ begin
     QFoto.Params.Clear;
     QFoto.Params.Add.Name := 'pasien_id';
     QFoto.SQL.Text := 'select photo from pasien_photo where pasien_id = :pasien_id ';
-    QFoto.ParamByName('pasien_id').Value := pasien_id;
+    QFoto.ParamByName('pasien_id').AsInteger := StrToIntDef(pasien_id, 0);
     QFoto.Active := True;
 
     if QFoto.RecordCount > 0 then
@@ -522,9 +522,13 @@ begin
         cmdSave.Params.Add.Name := 'blobVal';
         cmdSave.Params.ParamByName('blobVal').LoadFromFile(foto_fn, ftBlob);
         cmdSave.Params.Add.Name := 'pasien_id';
-        cmdSave.Params.ParamByName('pasien_id').Value := pasien_id;
+        cmdSave.Params.ParamByName('pasien_id').AsInteger :=
+          StrToIntDef(pasien_id, 0);
         cmdSave.CommandText.Text :=
-          'delete from pasien_photo where pasien_id = :pasien_id; insert pasien_photo (pasien_id,photo) values (:pasien_id,:blobVal);';
+          'delete from pasien_photo where pasien_id = :pasien_id';
+        cmdSave.Execute();
+        cmdSave.CommandText.Text :=
+          'insert pasien_photo (pasien_id,photo) values (:pasien_id,:blobVal)';
         cmdSave.Execute();
       end;
 
@@ -689,9 +693,13 @@ begin
         cmdSave.Params.Add.Name := 'blobVal';
         cmdSave.Params.ParamByName('blobVal').LoadFromFile(foto_fn, ftBlob);
         cmdSave.Params.Add.Name := 'pasien_id';
-        cmdSave.Params.ParamByName('pasien_id').Value := lid;
+        cmdSave.Params.ParamByName('pasien_id').AsInteger :=
+          StrToIntDef(lid, 0);
         cmdSave.CommandText.Text :=
-          'delete from pasien_photo where pasien_id = :pasien_id; insert pasien_photo (pasien_id,photo) values (:pasien_id,:blobVal);';
+          'delete from pasien_photo where pasien_id = :pasien_id';
+        cmdSave.Execute();
+        cmdSave.CommandText.Text :=
+          'insert pasien_photo (pasien_id,photo) values (:pasien_id,:blobVal)';
         cmdSave.Execute();
       end;
 

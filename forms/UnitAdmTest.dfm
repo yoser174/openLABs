@@ -487,6 +487,121 @@ object frmAdmTest: TfrmAdmTest
             end>
         end
       end
+      object tsLabelTube: TUniTabSheet
+        Hint = ''
+        Caption = 'Label Tabung'
+        object UniContainerPanel8: TUniContainerPanel
+          Left = 0
+          Top = 0
+          Width = 482
+          Height = 72
+          Hint = ''
+          ParentColor = False
+          Align = alTop
+          TabOrder = 0
+          object UniLabel5: TUniLabel
+            Left = 8
+            Top = 10
+            Width = 43
+            Height = 15
+            Hint = ''
+            Caption = 'Tabung'
+            ParentFont = False
+            Font.Height = -13
+            Font.Name = 'Roboto'
+            TabOrder = 0
+          end
+          object cbLabelTube: TUniDBLookupComboBox
+            Left = 60
+            Top = 6
+            Width = 300
+            Height = 23
+            Hint = ''
+            ListField = 'nama'
+            ListSource = dsLabelTubeList
+            KeyField = 'id'
+            ListFieldIndex = 0
+            ParentFont = False
+            Font.Height = -13
+            Font.Name = 'Roboto'
+            AnyMatch = True
+            TabOrder = 1
+            Color = clWindow
+            Style = csDropDown
+          end
+          object UniLabel6: TUniLabel
+            Left = 8
+            Top = 40
+            Width = 22
+            Height = 15
+            Hint = ''
+            Caption = 'Qty'
+            ParentFont = False
+            Font.Height = -13
+            Font.Name = 'Roboto'
+            TabOrder = 2
+          end
+          object edLabelQty: TUniNumberEdit
+            Left = 60
+            Top = 36
+            Width = 60
+            Height = 23
+            Hint = ''
+            Alignment = taCenter
+            TabOrder = 3
+            DecimalSeparator = '.'
+          end
+          object btnLabelAdd: TUniButton
+            Left = 128
+            Top = 35
+            Width = 80
+            Height = 25
+            Hint = ''
+            Caption = 'Simpan'
+            TabOrder = 4
+            OnClick = btnLabelAddClick
+          end
+          object btnLabelDel: TUniButton
+            Left = 216
+            Top = 35
+            Width = 60
+            Height = 25
+            Hint = ''
+            Caption = 'Hapus'
+            TabOrder = 5
+            OnClick = btnLabelDelClick
+          end
+        end
+        object UniDBGrid4: TUniDBGrid
+          Left = 0
+          Top = 72
+          Width = 482
+          Height = 333
+          Hint = ''
+          DataSource = dsLabelTube
+          Options = [dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgAlwaysShowSelection, dgConfirmDelete, dgAutoRefreshRow]
+          WebOptions.Paged = False
+          LoadMask.Message = 'Loading data...'
+          Align = alClient
+          TabOrder = 1
+          OnCellClick = UniDBGrid4CellClick
+          Columns = <
+            item
+              FieldName = 'tube'
+              Title.Caption = 'Tabung'
+              Title.Font.Name = 'Roboto'
+              Width = 320
+              Font.Name = 'Roboto'
+            end
+            item
+              FieldName = 'qty'
+              Title.Caption = 'Qty'
+              Title.Font.Name = 'Roboto'
+              Width = 60
+              Font.Name = 'Roboto'
+            end>
+        end
+      end
     end
     object edKode: TUniEdit
       Left = 88
@@ -670,5 +785,49 @@ object frmAdmTest: TfrmAdmTest
     DataSet = QNilaiNormal
     Left = 393
     Top = 416
+  end
+  object QLabelTube: TFDQuery
+    Connection = UniMainModule.FDConnection1
+    SQL.Strings = (
+      'select lt.id, lt.tube_id, (tb.kode || '#39' - '#39' || tb.nama)::varchar(255) as tube, lt.qty'
+      'from test_label_tube lt'
+      'join tubes tb on tb.id = lt.tube_id'
+      'where lt.test_kode = fn_label_kode(:test_kode)'
+      'order by tb.kode')
+    Left = 440
+    Top = 288
+    ParamData = <
+      item
+        Name = 'TEST_KODE'
+        DataType = ftString
+        ParamType = ptInput
+        Value = ''
+      end>
+  end
+  object dsLabelTube: TDataSource
+    DataSet = QLabelTube
+    Left = 472
+    Top = 288
+  end
+  object QLabelTubeList: TFDQuery
+    Connection = UniMainModule.FDConnection1
+    SQL.Strings = (
+      'select id, (kode || '#39' - '#39' || nama)::varchar(255) as nama from tubes'
+      'where organisasi_id = :organisasi_id'
+      'order by kode')
+    Left = 440
+    Top = 336
+    ParamData = <
+      item
+        Name = 'ORGANISASI_ID'
+        DataType = ftInteger
+        ParamType = ptInput
+        Value = 1
+      end>
+  end
+  object dsLabelTubeList: TDataSource
+    DataSet = QLabelTubeList
+    Left = 472
+    Top = 336
   end
 end

@@ -212,7 +212,7 @@ class InfinityRecapRepo:
 
     @property
     def test_use_catalog(self) -> dict[str, int]:
-        """Cached ``tTests.TestID -> Use`` catalog (``Use = 2`` marks panel headers)."""
+        """Cached ``tTests.TestID -> Use`` catalog loaded from Cobas Infinity."""
         return dict(self._test_uses)
 
     @property

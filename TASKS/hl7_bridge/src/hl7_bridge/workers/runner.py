@@ -17,6 +17,7 @@ from hl7_bridge.db.pg_listener import PostgresNotifyListener
 from hl7_bridge.db.simrs_repo import SimrsRepo
 from hl7_bridge.domain.validator_router import ValidatorRouter
 from hl7_bridge.transport.mllp_client import MLLPClient
+from hl7_bridge.transport.outbox import OutboxWriter
 from hl7_bridge.workers.cancel_worker import CancelWorker
 from hl7_bridge.workers.order_worker import OrderWorker
 
@@ -64,7 +65,7 @@ class DaemonRunner:
         once: bool,
     ) -> None:
         mllp: MLLPClient | None = None
-        if self._settings.infinity_enabled:
+        if self._settings.mllp_active:
             mllp = MLLPClient(
                 self._settings.infinity_host,
                 self._settings.infinity_order_port,
@@ -73,8 +74,15 @@ class DaemonRunner:
                 encoding=self._settings.mllp_encoding,
                 wire_logger=self._wire_logger,
             )
+        outbox: OutboxWriter | None = None
+        if self._settings.file_outbox_enabled:
+            outbox = OutboxWriter(
+                self._settings.resolved_outbox_dir(),
+                encoding=self._settings.outbox_encoding,
+                filename_template=self._settings.outbox_filename_template,
+            )
         notify_listener: PostgresNotifyListener | None = None
-        if self._settings.infinity_enabled and self._settings.enable_pg_listen and not once:
+        if self._settings.bridge_active and self._settings.enable_pg_listen and not once:
             notify_listener = PostgresNotifyListener(
                 self._settings,
                 stop_event=self._stop_event,
@@ -88,6 +96,7 @@ class DaemonRunner:
             openlab_repo,
             validator_router,
             mllp,
+            outbox_writer=outbox,
             notify_listener=notify_listener,
         )
         log = structlog.get_logger("order_worker")
@@ -149,7 +158,7 @@ class DaemonRunner:
         once: bool,
     ) -> None:
         mllp: MLLPClient | None = None
-        if self._settings.infinity_enabled:
+        if self._settings.mllp_active:
             mllp = MLLPClient(
                 self._settings.infinity_host,
                 self._settings.infinity_cancel_port,
@@ -158,12 +167,20 @@ class DaemonRunner:
                 encoding=self._settings.mllp_encoding,
                 wire_logger=self._wire_logger,
             )
+        outbox: OutboxWriter | None = None
+        if self._settings.file_outbox_enabled:
+            outbox = OutboxWriter(
+                self._settings.resolved_outbox_dir(),
+                encoding=self._settings.outbox_encoding,
+                filename_template=self._settings.outbox_filename_template,
+            )
         worker = CancelWorker(
             self._settings,
             simrs_repo,
             openlab_repo,
             validator_router,
             mllp,
+            outbox_writer=outbox,
         )
         log = structlog.get_logger("cancel_worker")
         started_at = time.monotonic()
@@ -239,9 +256,17 @@ class DaemonRunner:
             openlab_port=self._settings.openlab_port,
             infinity_enabled=self._settings.infinity_enabled,
             infinity_host=self._settings.infinity_host,
+            transport=self._settings.transport,
+            outbox_dir=(
+                str(self._settings.resolved_outbox_dir())
+                if self._settings.file_outbox_enabled
+                else None
+            ),
             order_port=self._settings.infinity_order_port,
             cancel_port=self._settings.infinity_cancel_port,
-            pg_listen=self._settings.infinity_enabled and self._settings.enable_pg_listen and not once,
+            pg_listen=self._settings.bridge_active
+            and self._settings.enable_pg_listen
+            and not once,
         )
 
         try:

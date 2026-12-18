@@ -45,8 +45,19 @@ procedure TfrmSetingNotif.UniButton1Click(Sender: TObject);
 begin
   if cmdUpdate.Active then
     cmdUpdate.Active := False;
-  cmdUpdate.ParamByName('user_id').Value := UniMainModule.UserId;
-  cmdUpdate.ParamByName('value').Value := edTimeout.Value;
+  cmdUpdate.ParamByName('user_id').AsInteger :=
+    StrToIntDef(UniMainModule.UserId, 0);
+
+  cmdUpdate.CommandText.Text :=
+    'delete from user_parameters where user_id = :user_id and name = ''NOTIFIKASI_TIMOUT''';
+  cmdUpdate.Execute();
+
+  cmdUpdate.CommandText.Text :=
+    'insert into user_parameters(user_id,name,value) values (:user_id,''NOTIFIKASI_TIMOUT'',:value)';
+  cmdUpdate.ParamByName('user_id').AsInteger :=
+    StrToIntDef(UniMainModule.UserId, 0);
+  cmdUpdate.ParamByName('value').AsString :=
+    IntToStr(Round(edTimeout.Value));
   cmdUpdate.Execute();
   UniSession.AddJS
     ('Ext.toast({html: "Berhasil diupdate notifikasi timeout ke <strong>' +
@@ -61,7 +72,8 @@ begin
   edTimeout.Value := 2;
   if QTimeout.Active then
     QTimeout.Active := False;
-  QTimeout.ParamByName('user_id').Value := UniMainModule.UserId;
+  QTimeout.ParamByName('user_id').AsInteger :=
+    StrToIntDef(UniMainModule.UserId, 0);
   QTimeout.Active := True;
   if QTimeout.RecordCount > 0 then
     edTimeout.Value := QTimeout.FieldByName('value').AsInteger;

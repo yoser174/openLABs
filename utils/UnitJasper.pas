@@ -41,7 +41,7 @@ implementation
 
 uses
   ServerModule, IdURI, SyncObjs, System.NetEncoding, StrUtils,
-  IdExceptionCore, IdStack;
+  IdException, IdExceptionCore, IdStack;
 
 const
   DEFAULT_JASPER_HOST = 'http://localhost';
@@ -49,6 +49,18 @@ const
   DEFAULT_JASPER_TOKEN = 'amFzcGVyYWRtaW46UEBzc3cwcmQ=';
   DEFAULT_REPORT_FOLDER = '/reports/OPENLAB/';
   DEFAULT_RESULT_FOLDER = '/reports/INFINITY/';
+
+  // JasperReports sesekali lambat (Tomcat sibuk/generate report lain). Sesuai
+  // kebutuhan operasional, tunggu tanpa batas selama server masih memproses:
+  // ReadTimeout = 0 berarti tanpa timeout di Indy (IdTimeoutInfinite).
+  JASPER_CHECK_CONNECT_TIMEOUT = 10000;
+  JASPER_CHECK_READ_TIMEOUT = 0;
+  JASPER_CHECK_RETRY_DELAY = 2000;
+  JASPER_CHECK_MAX_TRIES = 5;
+  JASPER_FETCH_CONNECT_TIMEOUT = 10000;
+  JASPER_FETCH_READ_TIMEOUT = 0;
+  JASPER_FETCH_RETRY_DELAY = 2000;
+  JASPER_FETCH_MAX_TRIES = 5;
 
 type
   TJasperConfig = record
@@ -972,12 +984,18 @@ begin
       [AAction, ATarget, CollapseWhitespace(E.Message, 300)]);
 end;
 
+function JasperTransientNetError(E: Exception): Boolean;
+begin
+  Result := (E is EIdReadTimeout) or (E is EIdConnClosedGracefully);
+end;
+
 function JasperReportExists(const AConfig: TJasperConfig; const AUri: string;
   out AStatusCode: Integer; out AError: string): Boolean;
 var
   HTTP: TIdHTTP;
   MS: TMemoryStream;
   CheckUrl: string;
+  Tries: Integer;
 begin
   AError := '';
   AStatusCode := 0;
@@ -997,25 +1015,42 @@ begin
   MS := TMemoryStream.Create;
   HTTP := TIdHTTP.Create(nil);
   try
-    HTTP.ConnectTimeout := 3000;
-    HTTP.ReadTimeout := 5000;
+    HTTP.ConnectTimeout := JASPER_CHECK_CONNECT_TIMEOUT;
+    HTTP.ReadTimeout := JASPER_CHECK_READ_TIMEOUT;
     HTTP.HTTPOptions := HTTP.HTTPOptions +
       [hoNoProtocolErrorException, hoWantProtocolErrorContent];
     HTTP.Request.CustomHeaders.AddValue('Authorization',
       BasicAuthHeader(AConfig.User, AConfig.Password));
-    try
-      HTTP.Get(CheckUrl, MS);
-    except
-      on E: Exception do
-      begin
-        if E is EIdHTTPProtocolException then
-          AStatusCode := EIdHTTPProtocolException(E).ErrorCode
-        else
-          AStatusCode := 0;
-        AError := FormatJasperNetworkError('Gagal memeriksa report di',
-          CheckUrl, E);
-        Result := False;
-        Exit;
+    Tries := JASPER_CHECK_MAX_TRIES;
+    while True do
+    begin
+      try
+        HTTP.Get(CheckUrl, MS);
+        Break;
+      except
+        on E: Exception do
+        begin
+          if JasperTransientNetError(E) then
+          begin
+            // Server masih memproses/putus sementara: tunggu dan ulangi.
+            Dec(Tries);
+            if Tries > 0 then
+            begin
+              MS.Size := 0;
+              MS.Position := 0;
+              Sleep(JASPER_CHECK_RETRY_DELAY);
+              Continue;
+            end;
+          end;
+          if E is EIdHTTPProtocolException then
+            AStatusCode := EIdHTTPProtocolException(E).ErrorCode
+          else
+            AStatusCode := 0;
+          AError := FormatJasperNetworkError('Gagal memeriksa report di',
+            CheckUrl, E);
+          Result := False;
+          Exit;
+        end;
       end;
     end;
     AStatusCode := HTTP.ResponseCode;
@@ -1182,6 +1217,7 @@ var
   HTTP: TIdHTTP;
   MS: TMemoryStream;
   LocalPath, Url, Body, LowerCT: string;
+  Tries: Integer;
 begin
   Result := False;
   AValue := '';
@@ -1189,20 +1225,37 @@ begin
   MS := TMemoryStream.Create;
   HTTP := TIdHTTP.Create(nil);
   try
-    HTTP.ConnectTimeout := 5000;
-    HTTP.ReadTimeout := 180000;
+    HTTP.ConnectTimeout := JASPER_FETCH_CONNECT_TIMEOUT;
+    HTTP.ReadTimeout := JASPER_FETCH_READ_TIMEOUT;
     HTTP.HTTPOptions := HTTP.HTTPOptions +
       [hoNoProtocolErrorException, hoWantProtocolErrorContent];
     HTTP.Request.CustomHeaders.AddValue('Authorization',
       BasicAuthHeader(AConfig.User, AConfig.Password));
-    try
-      HTTP.Get(ARestUrl, MS);
-    except
-      on E: Exception do
-      begin
-        AError := FormatJasperNetworkError('Gagal mengambil report dari',
-          ARestUrl, E);
-        Exit;
+    Tries := JASPER_FETCH_MAX_TRIES;
+    while True do
+    begin
+      try
+        HTTP.Get(ARestUrl, MS);
+        Break;
+      except
+        on E: Exception do
+        begin
+          if JasperTransientNetError(E) then
+          begin
+            // Report masih digenerate/putus sementara: tunggu dan ulangi.
+            Dec(Tries);
+            if Tries > 0 then
+            begin
+              MS.Size := 0;
+              MS.Position := 0;
+              Sleep(JASPER_FETCH_RETRY_DELAY);
+              Continue;
+            end;
+          end;
+          AError := FormatJasperNetworkError('Gagal mengambil report dari',
+            ARestUrl, E);
+          Exit;
+        end;
       end;
     end;
     if HTTP.ResponseCode <> 200 then

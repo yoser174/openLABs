@@ -343,7 +343,8 @@ begin
   frmFODaftar.QPasien.Params.Add.Name := 'id';
   frmFODaftar.QPasien.SQL.Text :=
     'SELECT id,catatan FROM pasien WHERE id = :id ';
-  frmFODaftar.QPasien.ParamByName('id').Value := frmFODaftar.edPasienId.Text;
+  frmFODaftar.QPasien.ParamByName('id').AsInteger :=
+    StrToIntDef(frmFODaftar.edPasienId.Text, 0);
   frmFODaftar.QPasien.Active := True;
 
   frmFODaftar.mmCatatanPasien.Lines.Text := frmFODaftar.QPasien.FieldByName
@@ -795,7 +796,8 @@ begin
   QPasien.SQL.Text :=
     'update pasien set catatan = :catatan where id = :pasien_id ';
   QPasien.ParamByName('catatan').Value := mmCatatanPasien.Lines.Text;
-  QPasien.ParamByName('pasien_id').Value := edPasienId.Text;
+  QPasien.ParamByName('pasien_id').AsInteger :=
+    StrToIntDef(edPasienId.Text, 0);
   QPasien.ExecSQL;
 
   HideMask();
@@ -816,7 +818,7 @@ begin
     QPasien.SQL.Text :=
       'update order_header set catatan = :catatan where id = :id ';
     QPasien.ParamByName('catatan').Value := mmInternalNote.Lines.Text;
-    QPasien.ParamByName('id').Value := order_id;
+    QPasien.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QPasien.ExecSQL;
 
     HideMask();
@@ -1094,7 +1096,8 @@ begin
     if QNotaCopy.Active then
       QNotaCopy.Active := False;
 
-    QNotaCopy.ParamByName('header_id').AsString := order_hdr_id;
+    QNotaCopy.ParamByName('header_id').AsInteger :=
+      StrToIntDef(order_hdr_id, 0);
     QNotaCopy.Active := True;
 
     // frxRepNota.PrintOptions.ShowDialog := False;
@@ -1241,7 +1244,7 @@ begin
         'UPDATE order_header SET catatan = :catatan WHERE id = :id ';
       FDcmd.ParamByName('catatan').Value :=
         frmFODaftar.mmInternalNote.Lines.Text;
-      FDcmd.ParamByName('id').Value := order_id;
+      FDcmd.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
       FDcmd.Execute();
 
       if frmFODaftar.mmInternalNote.Lines.Text <> '' then
@@ -1253,14 +1256,14 @@ begin
       FDcmd.Params.Add.Name := 'header_id';
       FDcmd.CommandText.Text :=
         'DELETE FROM order_pengiriman_hasil WHERE header_id = :header_id ';
-      FDcmd.ParamByName('header_id').Value := order_id;
+      FDcmd.ParamByName('header_id').AsInteger := StrToIntDef(order_id, 0);
       FDcmd.Execute();
 
       FDcmd.Params.Clear;
       FDcmd.Params.Add.Name := 'header_id';
       FDcmd.CommandText.Text :=
         'DELETE FROM order_interview WHERE header_id = :header_id ';
-      FDcmd.ParamByName('header_id').Value := order_id;
+      FDcmd.ParamByName('header_id').AsInteger := StrToIntDef(order_id, 0);
       FDcmd.Execute();
 
       // janji hasil
@@ -1274,7 +1277,7 @@ begin
         FDcmd.ParamByName('tgl_ambil_hasil').FDDataType := dtDateTimeStamp;
         FDcmd.ParamByName('tgl_ambil_hasil').Value :=
           frmFODaftar.dtJanjiHasil.DateTime;
-        FDcmd.ParamByName('id').Value := order_id;
+        FDcmd.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
         FDcmd.Execute();
         // log
         insertLog(StrToInt(order_id), 'update tgl_ambil_hasil [' +
@@ -1319,9 +1322,10 @@ begin
       begin
         FDcmd.Params.Clear;
         FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
+        FDcmd.ParamByName('header_id').AsInteger := StrToIntDef(order_id, 0);
         FDcmd.Params.Add.Name := 'pasien_id';
-        FDcmd.ParamByName('pasien_id').Value := edPasienId.Text;
+        FDcmd.ParamByName('pasien_id').AsInteger :=
+          StrToIntDef(edPasienId.Text, 0);
         FDcmd.CommandText.Text :=
           'update order_header set pasien_id = :pasien_id where id = :header_id ';
         FDcmd.Execute();
@@ -1335,9 +1339,10 @@ begin
       begin
         FDcmd.Params.Clear;
         FDcmd.Params.Add.Name := 'header_id';
-        FDcmd.ParamByName('header_id').Value := order_id;
+        FDcmd.ParamByName('header_id').AsInteger := StrToIntDef(order_id, 0);
         FDcmd.Params.Add.Name := 'dokter_id';
-        FDcmd.ParamByName('dokter_id').Value := edDokterId.Text;
+        FDcmd.ParamByName('dokter_id').AsInteger :=
+          StrToIntDef(edDokterId.Text, 0);
         FDcmd.CommandText.Text :=
           'update order_header set dokter_id = :dokter_id where id = :header_id ';
         FDcmd.Execute();
@@ -1573,7 +1578,7 @@ begin
       ',FLOOR( EXTRACT(DAY FROM age(now(), p.tanggal_lahir))::int % 30.4375 )) as umur '
       + 'FROM order_header oh LEFT JOIN pasien p on oh.pasien_id = p.id ' +
       'LEFT JOIN jenis_kelamin jk ON p.jenis_kelamin_id = jk.id WHERE oh.id = :id';
-    QPasien.ParamByName('id').Value := order_id;
+    QPasien.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QPasien.Active := True;
     pasien_id := QPasien.FieldByName('id').AsString;
     edPasienId.Text := QPasien.FieldByName('id').AsString;
@@ -1593,7 +1598,7 @@ begin
     QPasien.Params.Add.Name := 'id';
     QPasien.SQL.Clear;
     QPasien.SQL.Text := 'SELECT photo FROM pasien_photo WHERE pasien_id = :id ';
-    QPasien.ParamByName('id').Value := pasien_id;
+    QPasien.ParamByName('id').AsInteger := StrToIntDef(pasien_id, 0);
     QPasien.Active := True;
     if QPasien.RecordCount > 0 then
       LoadJpegBlobToImage(QPasien.FieldByName('photo'), QPasien, imFotoPasien);
@@ -1609,7 +1614,7 @@ begin
       + ' FROM order_header oh ' +
       ' LEFT JOIN dokter d ON oh.dokter_id = d.id left join tipe_pasien tp on oh.tipe_pasien_id = tp.id '
       + ' WHERE oh.id = :id ';
-    QOrder.ParamByName('id').Value := order_id;
+    QOrder.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QOrder.Active := True;
     tipe_pasien := QOrder.FieldByName('tipe_pasien').AsString;
     edDokterId.Text := QOrder.FieldByName('dokter_id').AsString;
@@ -1639,7 +1644,7 @@ begin
     QOrder.SQL.Clear;
     QOrder.SQL.Text :=
       'SELECT metode,data FROM order_pengiriman_hasil WHERE header_id = :id ';
-    QOrder.ParamByName('id').Value := order_id;
+    QOrder.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QOrder.Active := True;
     QOrder.First;
     while not QOrder.Eof do
@@ -1673,7 +1678,7 @@ begin
     QOrder.SQL.Clear;
     QOrder.SQL.Text :=
       'SELECT COALESCE(SUM(jumlah),0) jumlah FROM pembayaran WHERE order_header_id = :id ';
-    QOrder.ParamByName('id').Value := order_id;
+    QOrder.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QOrder.Active := True;
     lblUangMuka.Visible := True;
     edUangMuka.Visible := True;
@@ -1707,7 +1712,7 @@ begin
     QOrder.SQL.Clear;
     QOrder.SQL.Text :=
       'SELECT test_kode,nama_test,harga FROM order_detail WHERE header_id = :id ';
-    QOrder.ParamByName('id').Value := order_id;
+    QOrder.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QOrder.Active := True;
     QOrder.First;
 
@@ -1734,7 +1739,7 @@ begin
     QOrder.SQL.Clear;
     QOrder.SQL.Text :=
       'SELECT pertanyaan,jawaban FROM order_interview WHERE header_id = :id ';
-    QOrder.ParamByName('id').Value := order_id;
+    QOrder.ParamByName('id').AsInteger := StrToIntDef(order_id, 0);
     QOrder.Active := True;
     QOrder.First;
     while not QOrder.Eof do

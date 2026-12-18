@@ -8,6 +8,11 @@ from sqlalchemy.engine import Engine
 from hl7_bridge.config import Settings
 
 
+def simrs_session_options(schema: str) -> str:
+    """libpq options forcing every SIMRS session into a read-only transaction."""
+    return f"-csearch_path={schema},public -cdefault_transaction_read_only=on"
+
+
 def create_simrs_engine(settings: Settings) -> Engine:
     """Create a pooled SQLAlchemy engine for the SIMRS bridging PostgreSQL database."""
     prepare_threshold = (
@@ -20,7 +25,7 @@ def create_simrs_engine(settings: Settings) -> Engine:
         pool_pre_ping=True,
         pool_recycle=1800,
         connect_args={
-            "options": f"-csearch_path={settings.simrs_schema},public",
+            "options": simrs_session_options(settings.simrs_schema),
             "prepare_threshold": prepare_threshold,
         },
     )

@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Konversi dump MySQL HeidiSQL tabel user (aguser dkk) menjadi INSERT-if-not-exists PostgreSQL lis.*.
+
+Dump sumber: export HeidiSQL dari MySQL legacy OpenLab (192.168.5.43).
+Semantik: baris yang PK id-nya sudah ada di PG TIDAK diubah (ON CONFLICT DO NOTHING).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mysql_dump_to_pg import DumpParseError, InsertBlock, parse_insert_blocks, read_text  # noqa: E402
+
+# Urutan penting: user_profile harus sebelum tabel anak yang punya FK ke user_profile.
+TABLE_ORDER = [
+    "aguser",
+    "user_menu",
+    "user_parameters",
+    "user_profile",
+    "user_profile_asal",
+    "user_profile_menus",
+    "user_profile_rights",
+]
+
+# Nama kolom PG = lower(nama kolom MySQL); identifier di SQL sengaja tidak di-quote
+# supaya PG melakukan fold ke lowercase (mis. flg_editHasilAlat -> flg_edithasilalat).
+VARCHAR_LIMITS: dict[str, dict[str, int]] = {
+    "aguser": {
+        "nopeg": 10, "nama": 50, "alamat": 100, "telepon": 20, "hp": 20,
+        "email": 50, "jabatan": 50, "user_name": 30, "password": 50,
+        "flg_edithasilalat": 1, "flg_validasi": 1, "flg_aktif": 1,
+        "flg_pembatalan": 1, "flg_edit_tipe_bayar": 1, "flg_edit_dokter": 1,
+        "flg_edit_tipe_pasien": 1, "flg_editnormal": 1, "flg_add_dokter": 1,
+        "flg_print_kuitansi": 1, "flg_copy_kuitansi": 1, "flagedittipebayar": 1,
+    },
+    "user_parameters": {"name": 200, "value": 200},
+    "user_profile": {"nama": 50},
+    "user_profile_rights": {"value": 50},
+}
+
+INT_COLUMNS: dict[str, set[str]] = {
+    "aguser": {"id", "jenis_kelamin_id", "agama_id", "departemen_id", "user_profile_id", "organisasi_id"},
+    "user_menu": {"id", "user_id", "menu_id"},
+    "user_parameters": {"id", "user_id"},
+    "user_profile": {"id", "organisasi_id"},
+    "user_profile_asal": {"id", "user_profile_id", "asal_pasien_id"},
+    "user_profile_menus": {"id", "user_profile_id", "menu_child_id"},
+    "user_profile_rights": {"id", "user_profile_id"},
+}
+
+DATE_COLUMNS: dict[str, set[str]] = {
+    "aguser": {"tanggal_lahir", "tanggal_bergabung"},
+}
+
+NOT_NULL_COLUMNS: dict[str, set[str]] = {
+    "aguser": {
+        "id", "nopeg", "jenis_kelamin_id", "agama_id", "user_name", "password",
+        "flg_edithasilalat", "flg_validasi", "flg_aktif", "flg_pembatalan",
+        "flg_print_kuitansi", "flg_copy_kuitansi",
+    },
+    "user_menu": {"id", "user_id", "menu_id"},
+    "user_parameters": {"id", "user_id", "name", "value"},
+    "user_profile": {"id"},
+    "user_profile_asal": {"id", "user_profile_id", "asal_pasien_id"},
+    "user_profile_menus": {"id", "user_profile_id", "menu_child_id"},
+    "user_profile_rights": {"id", "user_profile_id", "value"},
+}
+
+
+def sql_literal(value: object) -> str:
+    if value is None:
+        return "NULL"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, datetime):
+        return "'" + value.strftime("%Y-%m-%d") + "'"
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def normalize(table: str, row: list[object], cols: list[str], rowno: int, problems: list[str]) -> dict[str, object]:
+    data = {c.lower(): v for c, v in zip(cols, row)}
+    limits = VARCHAR_LIMITS.get(table, {})
+    ints = INT_COLUMNS.get(table, set())
+    dates = DATE_COLUMNS.get(table, set())
+    required = NOT_NULL_COLUMNS.get(table, set())
+    for col in required:
+        if data.get(col) is None:
+            problems.append(f"{table} row#{rowno} col {col}: NULL padahal NOT NULL")
+    for col, limit in limits.items():
+        val = data.get(col)
+        if isinstance(val, str) and len(val) > limit:
+            problems.append(f"{table} row#{rowno} col {col}: panjang {len(val)} > {limit}: {val!r}")
+    for col in ints:
+        val = data.get(col)
+        if val is None:
+            continue  # NULL valid untuk kolom nullable; NOT NULL sudah dicek di atas
+        if val == "":
+            problems.append(f"{table} row#{rowno} col {col}: string kosong pada kolom integer")
+            continue
+        try:
+            data[col] = int(str(val))
+        except ValueError:
+            problems.append(f"{table} row#{rowno} col {col}: bukan integer: {val!r}")
+    for col in dates:
+        val = data.get(col)
+        if isinstance(val, str) and val:
+            try:
+                data[col] = datetime.strptime(val, "%Y-%m-%d")
+            except ValueError:
+                problems.append(f"{table} row#{rowno} col {col}: tanggal tidak valid: {val!r}")
+    return data
+
+
+def render(blocks: dict[str, list[dict[str, object]]], schema: str, chunk: int) -> str:
+    total = sum(len(v) for v in blocks.values())
+    out: list[str] = [
+        "-- =====================================================================",
+        "-- Generated by TASKS/db_import/user_data_convert.py",
+        "-- Sumber : dump MySQL HeidiSQL (openlab.aguser, user_menu, user_parameters,",
+        "--          user_profile, user_profile_asal, user_profile_menus, user_profile_rights)",
+        f"-- Target : PostgreSQL schema {schema} (insert-if-not-exists per PK id, {total} baris)",
+        "-- Catatan: baris yang id-nya sudah ada TIDAK diubah (ON CONFLICT DO NOTHING)",
+        "-- =====================================================================",
+        "",
+        "BEGIN;",
+        "SET LOCAL client_encoding = 'UTF8';",
+        "",
+    ]
+    for table in TABLE_ORDER:
+        rows = blocks.get(table, [])
+        if not rows:
+            continue
+        cols = list(rows[0].keys())
+        col_list = ", ".join(cols)
+        out.append(f"-- {table}: {len(rows)} baris")
+        for start in range(0, len(rows), chunk):
+            part = rows[start : start + chunk]
+            values = ",\n  ".join(
+                "(" + ", ".join(sql_literal(r[c]) for c in cols) + ")" for r in part
+            )
+            out.append(f"INSERT INTO {schema}.{table} ({col_list}) VALUES\n  {values}")
+            out.append("ON CONFLICT DO NOTHING;")
+            out.append("")
+    out.extend(
+        [
+            "-- Verifikasi setelah COMMIT (bandingkan dengan isi dump):",
+            *[f"--   SELECT COUNT(*) FROM {schema}.{t};" for t in TABLE_ORDER],
+            "",
+            "COMMIT;",
+            "",
+        ]
+    )
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("dump", type=Path)
+    ap.add_argument("--out", type=Path, default=None)
+    ap.add_argument("--schema", default="lis")
+    ap.add_argument("--chunk", type=int, default=200)
+    args = ap.parse_args(argv)
+
+    text = read_text(args.dump)
+    raw_blocks: list[InsertBlock] = parse_insert_blocks(text)
+    by_table: dict[str, InsertBlock] = {}
+    for b in raw_blocks:
+        if b.table not in TABLE_ORDER:
+            raise DumpParseError(f"Tabel tak dikenal: {b.table!r}")
+        if b.table in by_table:
+            raise DumpParseError(f"Tabel {b.table!r} muncul lebih dari sekali")
+        by_table[b.table] = b
+
+    problems: list[str] = []
+    rendered: dict[str, list[dict[str, object]]] = {}
+    print("=== Ringkasan dump ===")
+    for table in TABLE_ORDER:
+        block = by_table.get(table)
+        if not block:
+            continue
+        rows: list[dict[str, object]] = []
+        seen: set[object] = set()
+        dups = 0
+        for rowno, raw in enumerate(block.rows, 1):
+            if len(raw) != len(block.columns):
+                problems.append(f"{table} row#{rowno}: {len(raw)} nilai, harap {len(block.columns)}")
+                continue
+            data = normalize(table, raw, block.columns, rowno, problems)
+            if data.get("id") in seen:
+                dups += 1
+            seen.add(data.get("id"))
+            rows.append(data)
+        rendered[table] = rows
+        print(f"  {table}: {len(rows)} baris" + (f", {dups} duplikat id" if dups else ""))
+
+    if problems:
+        print(f"=== Masalah data ({len(problems)}) ===")
+        for p in problems[:50]:
+            print(f"  ! {p}")
+    else:
+        print("Tidak ada masalah panjang/NULL/tipe.")
+
+    out_path = args.out or args.dump.with_name(args.dump.stem + "_pg.sql")
+    out_path.write_text(render(rendered, args.schema, args.chunk), encoding="utf-8", newline="\n")
+    print(f"OK: {out_path}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

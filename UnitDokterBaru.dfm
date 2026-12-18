@@ -201,7 +201,7 @@ object frmDokterBaru: TfrmDokterBaru
         'mat,telepon,handphone,fax,agama_id,tanggal_pasien_pertama,total_' +
         'pasien,total_amount,organisasi_id) '
       
-        'VALUES(:nama,:umur,:tanggal_lahir,:jenis_kelamin_id,:alamat,:tele' +
+        'VALUES(:nama,:umur,cast(:tanggal_lahir as date),:jenis_kelamin_id,:alamat,:tele' +
         'pon,:handphone,:fax,0,NOW(),0,0,:organisasi_id)')
     ParamData = <
       item
@@ -211,10 +211,12 @@ object frmDokterBaru: TfrmDokterBaru
       end
       item
         Name = 'UMUR'
+        DataType = ftInteger
         ParamType = ptInput
       end
       item
         Name = 'TANGGAL_LAHIR'
+        DataType = ftString
         ParamType = ptInput
       end
       item
@@ -239,9 +241,9 @@ object frmDokterBaru: TfrmDokterBaru
       end
       item
         Name = 'ORGANISASI_ID'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end>
     Left = 72
     Top = 320

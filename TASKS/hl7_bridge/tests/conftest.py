@@ -23,6 +23,8 @@ def make_test_settings(
     order_port: int = 5601,
     cancel_port: int = 5603,
     infinity_enabled: bool = True,
+    transport: Literal["mllp", "file", "both"] = "mllp",
+    outbox_dir: Path | None = None,
 ) -> Settings:
     return Settings(
         simrs_password="test",
@@ -34,6 +36,8 @@ def make_test_settings(
         mllp_timeout_seconds=1.5,
         log_dir=tmp_path / "logs",
         max_retry_attempts=3,
+        transport=transport,
+        outbox_dir=outbox_dir or (tmp_path / "hl7_outbox"),
     )
 
 
@@ -42,7 +46,7 @@ def make_sample_order(
     *,
     norm: str = "00123456",
     nama_pasien: str = "BUDI SANTOSO",
-    kd_poli: str = "INDUKIRJ",
+    kd_poli: str = "456",
     nm_poli: str = "Lab Induk IRJ",
     items: list[OrderItem] | None = None,
     sysdatetime: datetime | None = None,
@@ -250,6 +254,8 @@ class FakeOpenLabRepo:
         self.validator_counts: dict[tuple[date, str], int] = defaultdict(int)
         self.worklist_headers: dict[str, dict[str, object]] = {}
         self.worklist_tindakan: dict[tuple[str, str], dict[str, object]] = {}
+        self.nomor_lab_by_reg: dict[str, str] = {}
+        self._nomor_lab_seq: int = 0
         self.resend_queue: list[str] = []
         self.retry_queue: dict[tuple[str, ActionType], dict[str, object]] = {}
         self.due_retries_override: set[tuple[str, ActionType]] = set()
@@ -350,6 +356,8 @@ class FakeOpenLabRepo:
         self.persist_batch_calls += 1
         for order in accepted_orders:
             self.worklist_headers[order.no_pendaftaran] = order.to_worklist_header_params()
+            if order.nomor_lab:
+                self.nomor_lab_by_reg[order.no_pendaftaran] = order.nomor_lab
             for row in order.to_worklist_tindakan_params():
                 key = (str(row["no_pendaftaran"]), str(row["kd_tindakan"]))
                 self.worklist_tindakan[key] = row
@@ -458,6 +466,20 @@ class FakeOpenLabRepo:
     def fetch_resend_queue(self, limit: int = 50) -> list[str]:
         self.fetch_resend_calls += 1
         return list(self.resend_queue[:limit])
+
+    def fetch_nomor_lab(self, reg_nos: Sequence[str]) -> dict[str, str]:
+        return {
+            reg: self.nomor_lab_by_reg[reg]
+            for reg in reg_nos
+            if reg in self.nomor_lab_by_reg
+        }
+
+    def reserve_nomor_lab(self, count: int) -> list[str]:
+        numbers: list[str] = []
+        for _ in range(int(count)):
+            self._nomor_lab_seq += 1
+            numbers.append(f"{self._nomor_lab_seq:010d}")
+        return numbers
 
     def delete_from_resend_queue(self, nomor: str) -> None:
         if nomor in self.resend_queue:

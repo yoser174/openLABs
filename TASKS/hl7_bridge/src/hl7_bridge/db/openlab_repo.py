@@ -374,11 +374,11 @@ class OpenLabRepo:
             INSERT INTO {tbl_header} (
                 no_pendaftaran, norm, nama, tanggal_lahir, ruangan, poli_asal,
                 tanggal_terima, cara_bayar, diagnosa, kd_jenis_kelamin,
-                no_urutlab, rujukan, alamat, visit_number
+                no_urutlab, rujukan, alamat, visit_number, nomor_lab
             ) VALUES (
                 :no_pendaftaran, :norm, :nama, :tanggal_lahir, :ruangan, :poli_asal,
                 :tanggal_terima, :cara_bayar, :diagnosa, :kd_jenis_kelamin,
-                :no_urutlab, :rujukan, :alamat, :visit_number
+                :no_urutlab, :rujukan, :alamat, :visit_number, :nomor_lab
             )
             ON CONFLICT (no_pendaftaran) DO UPDATE SET
                 norm = EXCLUDED.norm,
@@ -393,7 +393,8 @@ class OpenLabRepo:
                 no_urutlab = EXCLUDED.no_urutlab,
                 rujukan = EXCLUDED.rujukan,
                 alamat = EXCLUDED.alamat,
-                visit_number = EXCLUDED.visit_number
+                visit_number = EXCLUDED.visit_number,
+                nomor_lab = COALESCE({tbl_header}.nomor_lab, EXCLUDED.nomor_lab)
             """
         )
 
@@ -584,6 +585,41 @@ class OpenLabRepo:
                 text(f"DELETE FROM {tbl_kirim} WHERE nomor = :nomor"),
                 {"nomor": nomor},
             )
+
+    def fetch_nomor_lab(self, reg_nos: Sequence[str]) -> dict[str, str]:
+        """Return existing ``worklist_header.nomor_lab`` values keyed by ``no_pendaftaran``."""
+        cleaned = [str(r).strip()[:12] for r in reg_nos if str(r).strip()]
+        if not cleaned:
+            return {}
+        tbl_header = self._tbl("worklist_header")
+        sql = text(
+            f"""
+            SELECT no_pendaftaran, nomor_lab
+            FROM {tbl_header}
+            WHERE no_pendaftaran IN :regs
+              AND nomor_lab IS NOT NULL
+            """
+        ).bindparams(bindparam("regs", expanding=True))
+        with self._engine.connect() as conn:
+            rows = conn.execute(sql, {"regs": cleaned}).fetchall()
+        return {
+            str(r[0]).strip(): str(r[1]).strip()
+            for r in rows
+            if r[0] is not None and r[1] is not None and str(r[1]).strip()
+        }
+
+    def reserve_nomor_lab(self, count: int) -> list[str]:
+        """Reserve ``count`` sequential daily lab numbers from the OpenLab generator."""
+        n = int(count)
+        if n <= 0:
+            return []
+        sql = text(
+            f"SELECT {self._schema}.fn_next_nomor_lab((now() AT TIME ZONE 'Asia/Jakarta')::date)"
+            " FROM generate_series(1, :n)"
+        )
+        with self._engine.begin() as conn:
+            rows = conn.execute(sql, {"n": n}).fetchall()
+        return [str(r[0]) for r in rows if r[0] is not None]
 
     def enqueue_retry(
         self,

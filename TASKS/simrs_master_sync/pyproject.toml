@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "simrs-master-sync"
+version = "0.1.0"
+description = "Read-only SIMRS recap (ward & lab unit) synced into OpenLab master tables"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "sqlalchemy>=2.0",
+]
+
+[project.scripts]
+simrs-master-sync = "simrs_master_sync.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+build = [
+    "pyinstaller>=6.10",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/simrs_master_sync"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

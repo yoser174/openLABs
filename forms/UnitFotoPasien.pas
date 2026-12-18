@@ -59,9 +59,12 @@ begin
   QFoto.Params.Add.Name := 'blobVal';
   QFoto.Params.ParamByName('blobVal').LoadFromFile(FN, ftBlob);
   QFoto.Params.Add.Name := 'pasien_id';
-  QFoto.Params.ParamByName('pasien_id').Value := pasien_id;
+  QFoto.Params.ParamByName('pasien_id').AsInteger := pasien_id;
   QFoto.SQL.Text :=
-    'delete from pasien_photo where pasien_id = :pasien_id; insert pasien_photo (pasien_id,photo) values (:pasien_id,:blobVal);';
+    'delete from pasien_photo where pasien_id = :pasien_id';
+  QFoto.ExecSQL;
+  QFoto.SQL.Text :=
+    'insert pasien_photo (pasien_id,photo) values (:pasien_id,:blobVal)';
   QFoto.ExecSQL;
 
   if call_from = 'pendaftaran' then

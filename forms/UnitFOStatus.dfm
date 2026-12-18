@@ -518,9 +518,9 @@
     ParamData = <
       item
         Name = 'USER_AMBIL_HASIL'
-        DataType = ftString
+        DataType = ftInteger
         ParamType = ptInput
-        Value = '0'
+        Value = 0
       end
       item
         Name = 'ID'
@@ -825,23 +825,24 @@
       'SELECT h.nomor,tb.suffix,p.nama,p.tanggal_lahir,'
       'p.nama,ap.nama asal_pasien,tb.nama tube,'
       
-        'p.noreg,p.nomor_mr,jk.nama jenis_kelamin ,string_agg(t.nama , ' +
-        #39' '#39') tests'
+        'p.noreg,p.nomor_mr,jk.nama jenis_kelamin ,string_agg(DISTINCT t.nama , ' +
+        #39' '#39') tests,'
+      'max(m.qty)::int print_qty'
       'FROM'
       'order_detail d'
       'LEFT JOIN order_header h ON d.header_id = h.id'
-      'LEFT JOIN test t ON d.test_id = t.id'
-      'LEFT JOIN specimen sp ON t.specimen_id = sp.id'
-      'LEFT JOIN tubes tb ON t.tube_id = tb.id'
+      'JOIN test t ON d.test_id = t.id'
+      'JOIN v_test_label_tube m ON m.test_kode = fn_label_kode(t.kode)'
+      'LEFT JOIN tubes tb ON tb.id = m.tube_id'
       'LEFT JOIN pasien p ON h.pasien_id = p.id'
       'LEFT JOIN asal_pasien ap ON h.asal_pasien_id = ap.id'
       'LEFT JOIN jenis_kelamin jk ON p.jenis_kelamin_id = jk.id'
       'WHERE'
       'd.header_id = :header_id'
-      'AND t.tube_id IS NOT NULL '
       'GROUP BY h.nomor,tb.suffix,p.nama,p.tanggal_lahir,'
-      'p.nama,ap.nama ,tb.nama ,'
-      'p.noreg,p.nomor_mr,jk.nama ')
+      'ap.nama ,tb.nama ,'
+      'p.noreg,p.nomor_mr,jk.nama '
+      'ORDER BY tb.suffix, tb.nama')
     Left = 120
     Top = 264
     ParamData = <

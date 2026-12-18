@@ -132,7 +132,8 @@ begin
     .AsInteger;
 
   cmdExec.Params.Add.Name := 'organisasi_id';
-  cmdExec.ParamByName('organisasi_id').Value := UniMainModule.OrganisasiId;
+  cmdExec.ParamByName('organisasi_id').AsInteger :=
+    StrToIntDef(UniMainModule.OrganisasiId, 0);
 
   // insert
   if user_id = 0 then

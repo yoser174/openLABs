@@ -76,6 +76,7 @@ type
     procedure UniFrameDestroy(Sender: TObject);
     procedure UniFrameReady(Sender: TObject);
     procedure cbPeriodeKeyPress(Sender: TObject; var Key: Char);
+    procedure cbPeriodeChange(Sender: TObject);
     procedure OnFilterChanged(Sender: TObject);
     procedure cbGroupChange(Sender: TObject);
     procedure btnTampilkanClick(Sender: TObject);
@@ -514,9 +515,10 @@ begin
     QMeta.SQL.Text :=
       'SELECT s.inst_id::varchar(100) AS inst_id, ' +
       'COALESCE(NULLIF(BTRIM(s.inst_name), ''''), s.inst_id)::varchar(150) AS inst_name ' +
-      'FROM lis.fn_cprr_instrument_options(:grp) s ' +
+      'FROM lis.fn_cprr_instrument_options(:grp, :p) s ' +
       'ORDER BY 2 ASC';
     QMeta.ParamByName('grp').AsString := GrpCode;
+    QMeta.ParamByName('p').AsString := SelectedPeriode;
     QMeta.Open;
     while not QMeta.Eof do
     begin
@@ -556,6 +558,20 @@ begin
     Key := #0;
     btnTampilkanClick(Sender);
   end;
+end;
+
+procedure TUniRepCprrInfinity.cbPeriodeChange(Sender: TObject);
+begin
+  if FIsLoading then
+    Exit;
+  FIsLoading := True;
+  try
+    LoadInstrumentList;
+  finally
+    FIsLoading := False;
+  end;
+  FFilterDirty := True;
+  UpdateScopeStatus(-1);
 end;
 
 procedure TUniRepCprrInfinity.cbGroupChange(Sender: TObject);

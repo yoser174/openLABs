@@ -168,6 +168,39 @@
       Caption = 'Print Label'
       TabOrder = 14
     end
+    object grpTipeSampel: TUniGroupBox
+      Left = 680
+      Top = 8
+      Width = 296
+      Height = 124
+      Hint = ''
+      Caption = 'Tipe Barcode'
+      TabOrder = 15
+      object btnTubeAll: TUniSpeedButton
+        Left = 114
+        Top = 18
+        Width = 74
+        Height = 22
+        Hint = ''
+        Caption = 'Select All'
+        ParentColor = False
+        Color = clWindow
+        TabOrder = 1
+        OnClick = btnTubeAllClick
+      end
+      object btnTubeNone: TUniSpeedButton
+        Left = 192
+        Top = 18
+        Width = 94
+        Height = 22
+        Hint = ''
+        Caption = 'Deselect All'
+        ParentColor = False
+        Color = clWindow
+        TabOrder = 2
+        OnClick = btnTubeNoneClick
+      end
+    end
   end
   object UniContainerPanel2: TUniContainerPanel
     Left = 0
@@ -379,18 +412,19 @@
   object QLabel: TFDQuery
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
-      'select distinct d.no_pendaftaran, tb.kode,'
+      'select d.no_pendaftaran, tb.kode,'
       '(d.no_pendaftaran || '#39'-'#39' || tb.kode || '#39' '#39' || tb.nama)::varchar(255) as sid_desc,'
       'h.nama,'
       'coalesce(left(h.tanggal_terima,10) || '#39' - '#39' || h.rujukan, left(h.tanggal_terima,10))::varchar(255) as tanggal_terima,'
       '(to_char(h.tanggal_lahir,'#39'DD/MM/YYYY'#39') || '#39' - '#39' || extract(year from age(current_date,h.tanggal_lahir))::int || '#39'th '#39' || (extract(month from age(current_date,h.tanggal_lahir))::int % 12) || '#39'bln '#39')::varchar(100) as usia,'
-      'tb.print_qty, h.tanggal_terima'
+      'max(m.qty)::int as print_qty, h.tanggal_terima'
       'from worklist_tindakan d'
-      'left join test t on t.kode = d.kd_tindakan'
-      'left join tubes tb on t.tube_id = tb.id'
+      'join v_test_label_tube m on m.test_kode = fn_label_kode(d.kd_tindakan)'
+      'join tubes tb on tb.id = m.tube_id'
       'left join worklist_header h on d.no_pendaftaran = h.no_pendaftaran'
       'where d.no_pendaftaran = :no_pendaftaran'
-      'and tb.kode is not null')
+      'group by d.no_pendaftaran, tb.kode, tb.nama, h.nama, h.tanggal_terima, h.rujukan, h.tanggal_lahir'
+      'order by tb.kode')
     Left = 760
     Top = 316
     ParamData = <

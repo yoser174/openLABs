@@ -104,6 +104,8 @@ begin
   ShowMask('Loading');
   UniSession.Synchronize();
   try
+    // scanner kadang mengirim huruf kecil; barcode sampel selalu uppercase
+    edSampleID.Text := UpperCase(Trim(edSampleID.Text));
     if edSampleID.Text <> '' then
     begin
       if QSample.Active then

@@ -58,8 +58,8 @@ object frmProfileMenuBaru: TfrmProfileMenuBaru
     Connection = UniMainModule.FDConnection1
     SQL.Strings = (
       
-        'select menu_child.id,CONCAT(menu.description,'#39' > '#39',menu_child.de' +
-        'scription) description'
+        'select menu_child.id,'
+        'CAST(CONCAT(menu.description,'#39' > '#39',menu_child.description) AS varchar(120)) description'
       'from menu_child '
       'left join menu on menu_child.menu_id = menu.id'
       'order by menu.show_order,menu_child.sort_seq')
