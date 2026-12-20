@@ -642,9 +642,9 @@ begin
         SaveUserParameter('WORKLIST_LIKE_CHECKED', '0');
 
       if cbPrintLabel.Checked then
-        SaveUserParameter('PRINT_LABEL_CHECKED', '1')
+        SaveUserParameter('LABEL_PRINTER_CHECKED', '1')
       else
-        SaveUserParameter('PRINT_LABEL_CHECKED', '0');
+        SaveUserParameter('LABEL_PRINTER_CHECKED', '0');
 
       if grpTipeSampel.Visible then
         SaveUserParameter('WORKLIST_TUBES', SelectedTubeCodes);

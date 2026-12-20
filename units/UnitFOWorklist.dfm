@@ -177,9 +177,9 @@
       Caption = 'Tipe Barcode'
       TabOrder = 15
       object btnTubeAll: TUniSpeedButton
-        Left = 114
+        Left = 12
         Top = 18
-        Width = 74
+        Width = 128
         Height = 22
         Hint = ''
         Caption = 'Select All'
@@ -189,9 +189,9 @@
         OnClick = btnTubeAllClick
       end
       object btnTubeNone: TUniSpeedButton
-        Left = 192
+        Left = 148
         Top = 18
-        Width = 94
+        Width = 128
         Height = 22
         Hint = ''
         Caption = 'Deselect All'

@@ -94,6 +94,7 @@ type
     procedure LoadDetailPage(APage: Integer);
     procedure UpdateDetailBar;
     function JasperPayload(const AFileType: string): string;
+    procedure OnNumericDataSetAfterOpen(DataSet: TDataSet);
     procedure CacheKey(out AKey: string);
   public
     { Public declarations }
@@ -105,7 +106,7 @@ implementation
 
 uses
   System.JSON, SyncObjs, StrUtils, MainModule, ServerModule, uniGUIApplication,
-  uniGUIDialogs, UnitOpenLabsBrand, UnitJasper;
+  uniGUIDialogs, UnitOpenLabsBrand, UnitJasper, UnitUtils;
 
 const
   DETAIL_PAGE_SIZE = 500;
@@ -276,6 +277,11 @@ end;
 
 { TUniRepTarikanDataBulanan }
 
+procedure TUniRepTarikanDataBulanan.OnNumericDataSetAfterOpen(DataSet: TDataSet);
+begin
+  ApplyThousandSeparators(DataSet);
+end;
+
 procedure TUniRepTarikanDataBulanan.UniFrameCreate(Sender: TObject);
 begin
   FDoctorNames := TStringList.Create;
@@ -291,6 +297,11 @@ begin
   QDetail.FetchOptions.Mode := fmAll;
   QExport.FetchOptions.Mode := fmAll;
   QDetail.FetchOptions.RecsMax := DETAIL_PAGE_SIZE;
+
+  QSummary.AfterOpen := OnNumericDataSetAfterOpen;
+  QDetail.AfterOpen := OnNumericDataSetAfterOpen;
+
+  AttachGridThousandSeparators(grdDetail);
 
   btnTampilkan.ClientEvents.UniEvents.Values['beforeInit'] :=
     'function beforeInit(sender, config){ config.cls = (config.cls ? config.cls + " " : "") + "ol-btn-primary"; }';

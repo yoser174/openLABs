@@ -114,6 +114,7 @@ type
     function SelectedInstrumentFilter: string;
     function SelectedReagentFilter: string;
     function SelectedStatusFilter: string;
+    function IsPeriodCacheFresh(const APeriode: string): Boolean;
     procedure LoadFilterLists;
     procedure LoadInstrumentList;
     procedure SetActionButtonsEnabled(AEnabled: Boolean);
@@ -127,6 +128,7 @@ type
     procedure LoadAuditTab;
     procedure LoadQcCalTab;
     procedure LoadAuditLogTab;
+    procedure OnNumericDataSetAfterOpen(DataSet: TDataSet);
     procedure LoadActiveReportData(AShowProgress: Boolean = False);
     procedure RenderKpiCards;
     procedure ApplyOrderAdjustment(const AAdjType, AReason: string; const ATicketRef: string = '');
@@ -144,7 +146,7 @@ implementation
 
 uses
   MainModule, ServerModule, uniGUIApplication, uniGUIDialogs, UnitOpenLabsBrand,
-  UnitReportJasper, UnitDbConfig;
+  UnitReportJasper, UnitDbConfig, UnitUtils;
 
 function HtmlEsc(const S: string): string;
 begin
@@ -172,6 +174,11 @@ begin
   Result := StringReplace(Result, #10, ' ', [rfReplaceAll]);
 end;
 
+procedure TUniRepCprrInfinity.OnNumericDataSetAfterOpen(DataSet: TDataSet);
+begin
+  ApplyThousandSeparators(DataSet);
+end;
+
 function TUniRepCprrInfinity.CurrentActor: string;
 begin
   Result := Trim(UniMainModule.UserName);
@@ -195,6 +202,33 @@ begin
   QQcCal.Connection := UniMainModule.FDConnection1;
   QAuditLog.Connection := UniMainModule.FDConnection1;
   QExec.Connection := UniMainModule.FDConnection1;
+
+  // Format angka ribuan pada seluruh grid tab laporan (server DisplayFormat + client ExtJS renderer)
+  QGroupBill.AfterOpen := OnNumericDataSetAfterOpen;
+  QReagent.AfterOpen := OnNumericDataSetAfterOpen;
+  QDetail.AfterOpen := OnNumericDataSetAfterOpen;
+  QAudit.AfterOpen := OnNumericDataSetAfterOpen;
+  QQcCal.AfterOpen := OnNumericDataSetAfterOpen;
+
+  AttachGridThousandSeparators(grdGroupBill);
+  AttachGridThousandSeparators(grdReagent);
+  AttachGridThousandSeparators(grdDetail);
+  AttachGridThousandSeparators(grdAudit);
+  AttachGridThousandSeparators(grdQcCal);
+
+  // Tampilkan panduan agar tab Preview PDF (BAR) tidak tampak kosong sebelum tombol diklik
+  urlPdf.HTML.Text :=
+    '<!doctype html><html><head><meta charset="utf-8"><style>' +
+    'html,body{height:100%;margin:0;background:' + OL_PAGE_BG_HEX + ';font-family:Roboto,Segoe UI,Arial,sans-serif;display:flex;align-items:center;justify-content:center;}' +
+    '.card{max-width:460px;background:#FFFFFF;border:1px solid ' + OL_CARD_BORDER_HEX + ';border-top:4px solid ' + OL_PRIMARY_HEX + ';border-radius:8px;padding:24px 28px;text-align:center;box-shadow:0 2px 6px rgba(26,36,51,0.06);}' +
+    '.title{font-size:15px;font-weight:700;color:' + OL_DARK_INK_HEX + ';margin-bottom:8px;}' +
+    '.desc{font-size:12.5px;color:#5A6B7B;line-height:1.55;}' +
+    '.hint{display:inline-block;margin-top:12px;padding:4px 10px;border-radius:4px;background:#E8EEF6;color:#2B3958;font-size:11.5px;font-weight:600;}' +
+    '</style></head><body><div class="card">' +
+    '<div class="title">Belum ada Preview PDF (BAR)</div>' +
+    '<div class="desc">Tab ini akan menampilkan dokumen PDF Berita Acara Rekonsiliasi (BAR) sesuai filter yang aktif (Periode, Group/Vendor, Alat, Reagen, dan Status).</div>' +
+    '<div class="hint">Klik tombol &ldquo;Preview PDF (BAR)&rdquo; di bilah atas untuk membuat PDF</div>' +
+    '</div></body></html>';
 
   // Grids memakai paging di browser (PageSize = 50), sehingga server perlu fetch penuh
   // agar RecordCount pada judul tab, Locate, dan Export CSV tetap akurat.
@@ -243,7 +277,23 @@ begin
       // Jalur ready berjalan di dalam pembuatan frame (OpenMenuNode) yang sudah
       // memegang mask/Synchronize; memanggil mask/Synchronize lagi di sini memicu
       // "ProcessEventQueue(): Worker is not assigned".
-      LoadActiveReportData(False);
+      // Hindari full rebuild synchronous saat periode masih stale agar menu langsung terbuka.
+      if IsPeriodCacheFresh(SelectedPeriode) then
+        LoadActiveReportData(False)
+      else
+      begin
+        FFilterDirty := True;
+        lblScopeHint.Font.Color := $003B4ED9;
+        lblScopeHint.Caption := Format('Cache periode %s belum siap / stale — klik Tampilkan untuk membangun ulang.', [SelectedPeriode]);
+        htmlKpi.HTML.Text :=
+          '<div style="margin:10px 14px;padding:16px 20px;background:#FFFFFF;border:1px solid ' +
+          OL_CARD_BORDER_HEX + ';border-left:4px solid ' + OL_ACCENT_HEX + ';border-radius:6px;color:#334155;' +
+          'font-family:Roboto,Segoe UI,Arial,sans-serif;box-shadow:0 1px 3px rgba(26,36,51,0.06);">' +
+          '<b>Cache periode ' + HtmlEsc(SelectedPeriode) + ' perlu diperbarui.</b><br>' +
+          '<span style="color:#5A6B7B;font-size:12px;">Menu dibuka langsung agar tidak macet di layar memuat. ' +
+          'Klik <b>Tampilkan</b> untuk rebuild periode ini, atau pilih periode lain yang sudah siap.</span></div>';
+        DbLog('CPRR ready: skipped initial rebuild (period stale=' + SelectedPeriode + ')');
+      end;
       DbLog('CPRR ready: done');
     except
       on E: Exception do
@@ -349,6 +399,8 @@ end;
 function TUniRepCprrInfinity.SelectedPeriode: string;
 begin
   Result := Trim(cbPeriode.Text);
+  if (Result = '') and (cbPeriode.Items.Count > 0) then
+    Result := Trim(cbPeriode.Items[0]);
   if Result = '' then
     Result := FormatDateTime('yyyymm', Now);
 end;
@@ -402,6 +454,28 @@ begin
   end;
 end;
 
+function TUniRepCprrInfinity.IsPeriodCacheFresh(const APeriode: string): Boolean;
+begin
+  Result := True;
+  if Trim(APeriode) = '' then
+    Exit;
+  try
+    QMeta.Close;
+    QMeta.SQL.Text :=
+      'SELECT fact_stale FROM lis.cprr_period_state WHERE periode = :p';
+    QMeta.ParamByName('p').AsString := Trim(APeriode);
+    QMeta.Open;
+    try
+      Result := (not QMeta.IsEmpty) and (not QMeta.FieldByName('fact_stale').AsBoolean);
+    finally
+      QMeta.Close;
+    end;
+  except
+    // Jika pengecekan metadata gagal, biarkan jalur load normal menampilkan error aslinya.
+    Result := True;
+  end;
+end;
+
 procedure TUniRepCprrInfinity.LoadFilterLists;
 var
   CurYm, Val: string;
@@ -425,13 +499,17 @@ begin
     QMeta.Close;
     if cbPeriode.Items.IndexOf(CurYm) < 0 then
       cbPeriode.Items.Add(CurYm);
-    if cbPeriode.Items.Count > 0 then
-      cbPeriode.ItemIndex := 0
-    else
-      cbPeriode.Text := CurYm;
   finally
     cbPeriode.Items.EndUpdate;
   end;
+  // Pastikan default selalu terisi periode terbaru dan tampil di browser (mandatory)
+  if cbPeriode.Items.Count > 0 then
+  begin
+    cbPeriode.ItemIndex := 0;
+    cbPeriode.Text := cbPeriode.Items[0];
+  end
+  else
+    cbPeriode.Text := CurYm;
 
   cbReagent.Items.BeginUpdate;
   try
@@ -452,9 +530,13 @@ begin
       QMeta.Next;
     end;
     QMeta.Close;
-    cbReagent.ItemIndex := 0;
   finally
     cbReagent.Items.EndUpdate;
+  end;
+  if cbReagent.Items.Count > 0 then
+  begin
+    cbReagent.ItemIndex := 0;
+    cbReagent.Text := cbReagent.Items[0];
   end;
 
   cbGroup.Items.BeginUpdate;
@@ -488,9 +570,18 @@ begin
 
     cbGroup.Items.Add('Belum Dikelompokkan');
     FGroupCodes.Add('__UNGROUPED__');
-    cbGroup.ItemIndex := 0;
   finally
     cbGroup.Items.EndUpdate;
+  end;
+  if cbGroup.Items.Count > 0 then
+  begin
+    cbGroup.ItemIndex := 0;
+    cbGroup.Text := cbGroup.Items[0];
+  end;
+  if cbStatus.Items.Count > 0 then
+  begin
+    cbStatus.ItemIndex := 0;
+    cbStatus.Text := cbStatus.Items[0];
   end;
 
   LoadInstrumentList;
@@ -537,9 +628,13 @@ begin
       cbInstrument.Items.Add('Manual / Tanpa Alat');
       FInstrumentIds.Add('__MANUAL__');
     end;
-    cbInstrument.ItemIndex := 0;
   finally
     cbInstrument.Items.EndUpdate;
+  end;
+  if cbInstrument.Items.Count > 0 then
+  begin
+    cbInstrument.ItemIndex := 0;
+    cbInstrument.Text := cbInstrument.Items[0];
   end;
 end;
 
@@ -797,7 +892,16 @@ begin
 end;
 
 procedure TUniRepCprrInfinity.LoadReagentTab;
+var
+  WhereSql: string;
 begin
+  // Saat filter Group aktif, sembunyikan baris fallback manual/non-alat dengan reportable = 0
+  // agar tes milik group lain (mis. IMUN/ISE) tidak ikut tampil sebagai 0 di group ini.
+  if SelectedGroupFilter <> '' then
+    WhereSql := ' WHERE reportable_tests > 0'
+  else
+    WhereSql := '';
+
   QReagent.Close;
   QReagent.SQL.Text :=
     'SELECT reagent_code::varchar(50) AS reagent_code, ' +
@@ -808,7 +912,8 @@ begin
     'vendor_fault_rerun, chargeable_rerun, free_rerun_quota, ' +
     'billable_excess_rerun, total_billable_tests, unit_cost, est_billable_cost, ' +
     'qc_cal_runs, qc_runs, cal_runs, bottles_loaded, bottles_discarded ' +
-    'FROM lis.fn_cprr_monthly_by_reagent_effective(:p, :inst, :grp)';
+    'FROM lis.fn_cprr_monthly_by_reagent_effective(:p, :inst, :grp)' +
+    WhereSql;
   QReagent.ParamByName('p').AsString := SelectedPeriode;
   QReagent.ParamByName('inst').AsString := SelectedInstrumentFilter;
   QReagent.ParamByName('grp').AsString := SelectedGroupFilter;
@@ -1435,6 +1540,19 @@ var
 begin
   if FIsBusy then
     Exit;
+  if Trim(cbPeriode.Text) = '' then
+  begin
+    if cbPeriode.Items.Count > 0 then
+    begin
+      cbPeriode.ItemIndex := 0;
+      cbPeriode.Text := cbPeriode.Items[0];
+    end
+    else
+    begin
+      ShowMessage('Periode wajib dipilih.');
+      Exit;
+    end;
+  end;
   FIsBusy := True;
   SetActionButtonsEnabled(False);
   try
@@ -1489,6 +1607,19 @@ var
 begin
   if FIsBusy then
     Exit;
+  if Trim(cbPeriode.Text) = '' then
+  begin
+    if cbPeriode.Items.Count > 0 then
+    begin
+      cbPeriode.ItemIndex := 0;
+      cbPeriode.Text := cbPeriode.Items[0];
+    end
+    else
+    begin
+      ShowMessage('Periode wajib dipilih.');
+      Exit;
+    end;
+  end;
   FIsBusy := True;
   SetActionButtonsEnabled(False);
   ShowMask('Menghasilkan preview PDF BAR JasperReports...');
@@ -1523,6 +1654,19 @@ var
 begin
   if FIsBusy then
     Exit;
+  if Trim(cbPeriode.Text) = '' then
+  begin
+    if cbPeriode.Items.Count > 0 then
+    begin
+      cbPeriode.ItemIndex := 0;
+      cbPeriode.Text := cbPeriode.Items[0];
+    end
+    else
+    begin
+      ShowMessage('Periode wajib dipilih.');
+      Exit;
+    end;
+  end;
   FIsBusy := True;
   SetActionButtonsEnabled(False);
   ShowMask('Menghasilkan file Excel dari JasperReports...');
@@ -1561,6 +1705,19 @@ var
 begin
   if FIsBusy then
     Exit;
+  if Trim(cbPeriode.Text) = '' then
+  begin
+    if cbPeriode.Items.Count > 0 then
+    begin
+      cbPeriode.ItemIndex := 0;
+      cbPeriode.Text := cbPeriode.Items[0];
+    end
+    else
+    begin
+      ShowMessage('Periode wajib dipilih.');
+      Exit;
+    end;
+  end;
   FIsBusy := True;
   SetActionButtonsEnabled(False);
   ShowMask('Menyiapkan file Export CSV...');

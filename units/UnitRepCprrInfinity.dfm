@@ -34,7 +34,8 @@ object UniRepCprrInfinity: TUniRepCprrInfinity
       Top = 10
       Width = 84
       Height = 26
-      Hint = ''
+      Hint = 'Wajib pilih periode (default periode terbaru)'
+      Style = csDropDownList
       Text = ''
       TabOrder = 1
       OnChange = cbPeriodeChange

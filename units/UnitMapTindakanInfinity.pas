@@ -144,6 +144,7 @@ type
     procedure DeleteInfCallback(Sender: TComponent; Res: Integer);
     procedure QTindakanAfterScroll(DataSet: TDataSet);
     procedure QInfMasterAfterScroll(DataSet: TDataSet);
+    procedure OnNumericDataSetAfterOpen(DataSet: TDataSet);
   public
     { Public declarations }
   end;
@@ -153,7 +154,7 @@ implementation
 {$R *.dfm}
 
 uses
-  MainModule, uniGUIApplication;
+  MainModule, uniGUIApplication, UnitUtils;
 
 function JsStrEscape(const S: string): string;
 begin
@@ -182,10 +183,17 @@ begin
   QTindakan.Connection := UniMainModule.FDConnection1;
   QTindakan.AfterScroll := QTindakanAfterScroll;
   QMapping.Connection := UniMainModule.FDConnection1;
+  QMapping.AfterOpen := OnNumericDataSetAfterOpen;
   QInfPicker.Connection := UniMainModule.FDConnection1;
   QInfMaster.Connection := UniMainModule.FDConnection1;
   QInfMaster.AfterScroll := QInfMasterAfterScroll;
+  QInfMaster.AfterOpen := OnNumericDataSetAfterOpen;
   QExec.Connection := UniMainModule.FDConnection1;
+end;
+
+procedure TUniMapTindakanInfinity.OnNumericDataSetAfterOpen(DataSet: TDataSet);
+begin
+  ApplyThousandSeparators(DataSet);
 end;
 
 procedure TUniMapTindakanInfinity.UniFrameReady(Sender: TObject);

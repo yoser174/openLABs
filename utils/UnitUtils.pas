@@ -4,7 +4,7 @@ interface
 
 uses
   Classes, SysUtils, Graphics, Data.DB, uniTreeView, uniGUIAbstractClasses,
-  uniImage, Vcl.Imaging.jpeg;
+  uniImage, uniDBGrid, Vcl.Imaging.jpeg;
 
 type
   TSArray = array of String;
@@ -20,6 +20,8 @@ procedure DeleteI(var A: TIArray; const Index: Cardinal);
 procedure InsertI(var A: TIArray; const Index: Cardinal; const Value: Integer);
 function terbilang(dNumber: Extended): string;
 function ParseCurrencyText(const AText: string): Currency;
+procedure ApplyThousandSeparators(ADataSet: TDataSet);
+procedure AttachGridThousandSeparators(AGrid: TUniDBGrid);
 
 implementation
 
@@ -212,6 +214,74 @@ end;
 function ParseCurrencyText(const AText: string): Currency;
 begin
   Result := StrToCurrDef(StringReplace(Trim(AText), ',', '', [rfReplaceAll]), 0);
+end;
+
+procedure ApplyThousandSeparators(ADataSet: TDataSet);
+var
+  I: Integer;
+  F: TField;
+  NameL: string;
+begin
+  if (ADataSet = nil) or (not ADataSet.Active) then
+    Exit;
+  for I := 0 to ADataSet.FieldCount - 1 do
+  begin
+    F := ADataSet.Fields[I];
+    if not (F is TNumericField) then
+      Continue;
+    NameL := LowerCase(F.FieldName);
+    if (Pos('kode', NameL) > 0) or (Pos('code', NameL) > 0) or
+       (NameL = 'periode') or (NameL = 'id') or (NameL = 'tahun') or
+       (NameL = 'bulan') or (NameL = 'sort_order') or
+       (NameL = 'urutan') or (NameL = 'infinity_test_use') or
+       ((Length(NameL) >= 3) and (Copy(NameL, Length(NameL) - 2, 3) = '_id')) or
+       ((Length(NameL) >= 3) and (Copy(NameL, 1, 3) = 'no_')) then
+      Continue;
+
+    if (F is TIntegerField) or (F is TLargeintField) or (F is TSmallintField) then
+      TNumericField(F).DisplayFormat := '#,##0'
+    else if (Pos('pct', NameL) > 0) then
+      TNumericField(F).DisplayFormat := '#,##0.00'
+    else if (Pos('reagent_used', NameL) > 0) or (Pos('reagent_per_test', NameL) > 0) then
+      TNumericField(F).DisplayFormat := '#,##0.###'
+    else if (Pos('cost', NameL) > 0) or (Pos('harga', NameL) > 0) or (Pos('ppn', NameL) > 0) or
+            (Pos('tarif', NameL) > 0) or (Pos('total', NameL) > 0) then
+      TNumericField(F).DisplayFormat := '#,##0.##'
+    else
+      TNumericField(F).DisplayFormat := '#,##0.##';
+  end;
+end;
+
+procedure AttachGridThousandSeparators(AGrid: TUniDBGrid);
+begin
+  if AGrid = nil then
+    Exit;
+  AGrid.ClientEvents.ExtEvents.Values['reconfigure'] :=
+    'function reconfigure(sender, store, columns, oldStore, oldColumns, eOpts){' +
+    '  for (var i = 0; i < columns.length; i++){' +
+    '    var col = columns[i];' +
+    '    if (!col || !col.dataIndex) continue;' +
+    '    var fld = store && store.getModel ? store.getModel().getField(col.dataIndex) : null;' +
+    '    var ftype = fld && fld.type ? ("" + fld.type).toLowerCase() : "";' +
+    '    var isNum = (ftype === "int" || ftype === "float" || ftype === "number") || (col.align === "right");' +
+    '    if (!isNum) continue;' +
+    '    var t = (col.text || "").toLowerCase();' +
+    '    if (t.indexOf("kode") >= 0 || t.indexOf("code") >= 0 || t.indexOf("periode") >= 0 || t.indexOf("tahun") >= 0) continue;' +
+    '    var isPct = (t.indexOf("%") >= 0 || t.indexOf("persen") >= 0);' +
+    '    var isReag = (t.indexOf("konsumsi") >= 0 || t.indexOf("reagen") >= 0);' +
+    '    col.renderer = (function(pct, reag){' +
+    '      return function(v){' +
+    '        if (v === null || v === undefined || v === "") return v;' +
+    '        var n = Number(v);' +
+    '        if (isNaN(n)) return v;' +
+    '        if (pct) return Ext.util.Format.number(n, "0,000.00");' +
+    '        if (reag && Math.floor(n) !== n) return Ext.util.Format.number(n, "0,000.000");' +
+    '        if (Math.floor(n) !== n) return Ext.util.Format.number(n, "0,000.00");' +
+    '        return Ext.util.Format.number(n, "0,000");' +
+    '      };' +
+    '    })(isPct, isReag);' +
+    '  }' +
+    '}';
 end;
 
 end.

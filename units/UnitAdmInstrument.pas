@@ -110,6 +110,7 @@ type
     procedure MapTestToInstrument(const ARTests, ATestName: string);
 
     procedure QInstAfterScroll(DataSet: TDataSet);
+    procedure OnNumericDataSetAfterOpen(DataSet: TDataSet);
     procedure DeleteInstCallback(Sender: TComponent; Res: Integer);
     procedure DeleteMapCallback(Sender: TComponent; Res: Integer);
   public
@@ -121,7 +122,7 @@ implementation
 {$R *.dfm}
 
 uses
-  MainModule, uniGUIApplication;
+  MainModule, uniGUIApplication, UnitUtils;
 
 function JsStrEscape(const S: string): string;
 begin
@@ -152,9 +153,16 @@ begin
   QMeta.Connection := UniMainModule.FDConnection1;
   QInst.Connection := UniMainModule.FDConnection1;
   QInst.AfterScroll := QInstAfterScroll;
+  QInst.AfterOpen := OnNumericDataSetAfterOpen;
   QInstTests.Connection := UniMainModule.FDConnection1;
+  QInstTests.AfterOpen := OnNumericDataSetAfterOpen;
   QTestPicker.Connection := UniMainModule.FDConnection1;
   QExec.Connection := UniMainModule.FDConnection1;
+end;
+
+procedure TUniAdmInstrument.OnNumericDataSetAfterOpen(DataSet: TDataSet);
+begin
+  ApplyThousandSeparators(DataSet);
 end;
 
 procedure TUniAdmInstrument.UniFrameDestroy(Sender: TObject);

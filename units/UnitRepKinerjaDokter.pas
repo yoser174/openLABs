@@ -111,6 +111,7 @@ type
     procedure LoadOpsTab;
     procedure UpdateDetailBar;
     procedure ShowOpsPlaceholder;
+    procedure OnNumericDataSetAfterOpen(DataSet: TDataSet);
     function JasperPayload(const AFileType: string): string;
   public
     { Public declarations }
@@ -122,7 +123,7 @@ implementation
 
 uses
   MainModule, ServerModule, uniGUIApplication, uniGUIDialogs, UnitOpenLabsBrand,
-  UnitJasper;
+  UnitJasper, UnitUtils;
 
 function HtmlEsc(const S: string): string;
 begin
@@ -184,6 +185,11 @@ end;
 
 { TUniRepKinerjaDokter }
 
+procedure TUniRepKinerjaDokter.OnNumericDataSetAfterOpen(DataSet: TDataSet);
+begin
+  ApplyThousandSeparators(DataSet);
+end;
+
 procedure TUniRepKinerjaDokter.UniFrameCreate(Sender: TObject);
 begin
   FDoctorNames := TStringList.Create;
@@ -202,6 +208,14 @@ begin
   QDoctor.FetchOptions.Mode := fmAll;
   QDetail.FetchOptions.Mode := fmAll;
   QSync.FetchOptions.Mode := fmAll;
+
+  QDoctor.AfterOpen := OnNumericDataSetAfterOpen;
+  QDetail.AfterOpen := OnNumericDataSetAfterOpen;
+  QSync.AfterOpen := OnNumericDataSetAfterOpen;
+
+  AttachGridThousandSeparators(grdDoctor);
+  AttachGridThousandSeparators(grdDetail);
+  AttachGridThousandSeparators(grdSync);
 
   btnTampilkan.ClientEvents.UniEvents.Values['beforeInit'] :=
     'function beforeInit(sender, config){ config.cls = (config.cls ? config.cls + " " : "") + "ol-btn-primary"; }';

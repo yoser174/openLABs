@@ -119,6 +119,7 @@ type
     procedure LoadWorkUnitPicker;
     procedure AssignWorkUnitToGroup(const AWorkUnit: string);
     procedure QGroupAfterScroll(DataSet: TDataSet);
+    procedure OnNumericDataSetAfterOpen(DataSet: TDataSet);
     procedure DeleteCallback(Sender: TComponent; Res: Integer);
   public
     { Public declarations }
@@ -129,7 +130,7 @@ implementation
 {$R *.dfm}
 
 uses
-  MainModule, uniGUIApplication;
+  MainModule, uniGUIApplication, UnitUtils;
 
 function JsStrEscape(const S: string): string;
 begin
@@ -158,10 +159,16 @@ begin
   FSelectedGroupId := 0;
   QGroup.Connection := UniMainModule.FDConnection1;
   QGroup.AfterScroll := QGroupAfterScroll;
+  QGroup.AfterOpen := OnNumericDataSetAfterOpen;
   QGroupInst.Connection := UniMainModule.FDConnection1;
   QGroupWu.Connection := UniMainModule.FDConnection1;
   QWuPicker.Connection := UniMainModule.FDConnection1;
   QExec.Connection := UniMainModule.FDConnection1;
+end;
+
+procedure TUniAdmInstrumentGroup.OnNumericDataSetAfterOpen(DataSet: TDataSet);
+begin
+  ApplyThousandSeparators(DataSet);
 end;
 
 procedure TUniAdmInstrumentGroup.UniFrameReady(Sender: TObject);
