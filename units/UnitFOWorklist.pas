@@ -699,8 +699,12 @@ begin
           end;
           QLabel.Next;
         end;
-        if Lbl.Count > 0 then
-          UniSession.AddJS(printDataBatch(JsSafe(edPrinterLabel.Text), Lbl));
+        if QLabel.IsEmpty then
+          stBar.Panels[0].Text := 'Label tidak ditemukan untuk ' + no_pendaftaran
+        else if Lbl.Count > 0 then
+          UniSession.AddJS(printDataBatch(JsSafe(edPrinterLabel.Text), Lbl))
+        else
+          stBar.Panels[0].Text := 'Label dilewati (tipe barcode tidak tercentang) untuk ' + no_pendaftaran;
       finally
         Lbl.Free;
       end;
@@ -762,8 +766,14 @@ begin
           end;
           QLabel.Next;
         end;
-        if Lbl.Count > 0 then
-          UniSession.AddJS(printDataBatch(JsSafe(edPrinterLabel.Text), Lbl));
+        if QLabel.IsEmpty then
+          ErrMsg := 'Data label tidak ditemukan untuk no transaksi [' +
+            edNoTrans.Text + '] (pastikan order ada dan tes sudah punya mapping tabung).'
+        else if Lbl.Count > 0 then
+          UniSession.AddJS(printDataBatch(JsSafe(edPrinterLabel.Text), Lbl))
+        else
+          ErrMsg := 'Tidak ada label yang dicetak untuk no transaksi [' +
+            edNoTrans.Text + '] — pastikan tipe barcode untuk tes ini tercentang.';
       finally
         Lbl.Free;
       end;
@@ -792,8 +802,25 @@ begin
   try
     try
       UniSession.Synchronize();
+      if Trim(edNoTrans.Text) = '' then
+      begin
+        ErrMsg := 'No. Transaksi belum diisi.';
+        Exit;
+      end;
+      if QData.Active then
+        QData.Active := False;
+      QData.SQL.Text :=
+        'SELECT count(*) AS jum FROM worklist_header WHERE no_pendaftaran = ' +
+        QuotedStr(Trim(edNoTrans.Text));
+      QData.Active := True;
+      if QData.FieldByName('jum').AsInteger = 0 then
+      begin
+        ErrMsg := 'No. transaksi [' + Trim(edNoTrans.Text) +
+          '] tidak ditemukan di worklist_header (belum masuk dari SIMRS atau sudah dibatalkan).';
+        Exit;
+      end;
       UniURLFrame1.URL := reportExecReqParams('pdf', 'worklist',
-        edNoTrans.Text, '', '');
+        Trim(edNoTrans.Text), '', '');
     except
       on E: Exception do
         ErrMsg := E.ClassName + ' error raised, with message : ' + E.Message;
@@ -815,6 +842,23 @@ begin
   try
     try
       UniSession.Synchronize();
+      if Trim(edNoTrans.Text) = '' then
+      begin
+        ErrMsg := 'No. Transaksi belum diisi.';
+        Exit;
+      end;
+      if QData.Active then
+        QData.Active := False;
+      QData.SQL.Text :=
+        'SELECT count(*) AS jum FROM worklist_header WHERE no_pendaftaran = ' +
+        QuotedStr(Trim(edNoTrans.Text));
+      QData.Active := True;
+      if QData.FieldByName('jum').AsInteger = 0 then
+      begin
+        ErrMsg := 'No. transaksi [' + Trim(edNoTrans.Text) +
+          '] tidak ditemukan di worklist_header (belum masuk dari SIMRS atau sudah dibatalkan).';
+        Exit;
+      end;
 
       if cbESCPOS.Checked then
       begin

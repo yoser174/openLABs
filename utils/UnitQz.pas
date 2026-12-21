@@ -99,8 +99,8 @@ begin
   zpl2 := StringReplace(zpl2, '<no_rm1>', no_rm1, [rfReplaceAll]);
   zpl2 := StringReplace(zpl2, '<gender>', gender, [rfReplaceAll]);
 
-  js := 'window.__qzConn = window.__qzConn || (qz.websocket.isActive() ? Promise.resolve() : qz.websocket.connect().catch(function(e){ window.__qzConn = null; throw e; })); ' +
-    'window.__qzPrintChain = (window.__qzPrintChain || Promise.resolve()).then(function () { return window.__qzConn; }).then(function () { ' +
+  js := '' +
+    'window.__qzPrintChain = (window.__qzPrintChain || Promise.resolve()).then(function () { return qz.websocket.isActive() ? Promise.resolve() : qz.websocket.connect(); }).then(function () { ' +
     ' var config = qz.configs.create("LABELPRINTER"); ' +
     ' var data = [' + zpl2 + ']; ' +
     ' return qz.print(config, data); ' +
@@ -228,8 +228,8 @@ begin
   sid := no_pedaftaran + '>6' + kode;
   fname := old_sid + SysUtils.FormatDateTime('yyyymmddhhnnsszzz', now());
 
-  js := 'window.__qzConn = window.__qzConn || (qz.websocket.isActive() ? Promise.resolve() : qz.websocket.connect().catch(function(e){ window.__qzConn = null; throw e; })); ' +
-    'window.__qzPrintChain = (window.__qzPrintChain || Promise.resolve()).then(function () { return window.__qzConn; }).then(function () { ' +
+  js := '' +
+    'window.__qzPrintChain = (window.__qzPrintChain || Promise.resolve()).then(function () { return qz.websocket.isActive() ? Promise.resolve() : qz.websocket.connect(); }).then(function () { ' +
     ' var config = qz.configs.create("' + printer + '"); ' +
     ' var printData = [ ' + '"CT~~CD,~CC^~CT~\n",' +
     '"^XA~TA000~JSN^LT0^MNW^MTT^PON^PMN^LH0,0^JMA^PR5,5~SD15^JUS^LRN^CI0^XZ\n",'
@@ -485,8 +485,8 @@ begin
       data := data + list[I];
   end;
 
-  js := 'window.__qzConn = window.__qzConn || (qz.websocket.isActive() ? Promise.resolve() : qz.websocket.connect().catch(function(e){ window.__qzConn = null; throw e; })); ' +
-    'window.__qzPrintChain = (window.__qzPrintChain || Promise.resolve()).then(function () { return window.__qzConn; }).then(function () { ' +
+  js := '' +
+    'window.__qzPrintChain = (window.__qzPrintChain || Promise.resolve()).then(function () { return qz.websocket.isActive() ? Promise.resolve() : qz.websocket.connect(); }).then(function () { ' +
     ' var config = qz.configs.create("' + printer + '"); ' +
     ' var data = [' + data + ']; ' +
     ' return qz.print(config, data); ' +
