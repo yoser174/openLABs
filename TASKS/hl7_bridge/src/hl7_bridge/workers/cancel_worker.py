@@ -359,13 +359,21 @@ class CancelWorker:
             self._process_due_retries(stats)
 
         stats.duration_ms = round((self._monotonic_now() - t0) * 1000.0, 1)
-        if stats.cancelled or stats.retried_ok or stats.nacked:
+        total_ok = stats.cancelled + stats.retried_ok
+        if total_ok > 1 or stats.nacked or stats.skipped:
             self._log.info(
                 "Cancel batch summary",
                 cancelled=stats.cancelled,
                 retried_ok=stats.retried_ok,
                 nacked=stats.nacked,
                 skipped=stats.skipped,
+                duration_ms=stats.duration_ms,
+            )
+        elif total_ok == 1:
+            self._log.debug(
+                "Single-cancel batch complete",
+                cancelled=stats.cancelled,
+                retried_ok=stats.retried_ok,
                 duration_ms=stats.duration_ms,
             )
         else:

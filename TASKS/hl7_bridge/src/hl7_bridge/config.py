@@ -113,15 +113,18 @@ class Settings(BaseSettings):
     initial_watermark: datetime = datetime(2026, 1, 1, 0, 0, 0)
     enable_pg_listen: bool = True
     idle_safety_recheck_sec: float = Field(default=60.0, ge=5.0)
+    watermark_lookback_sec: int = Field(default=300, ge=0)
+    lookback_interval_sec: float = Field(default=15.0, ge=1.0)
     pg_prepare_threshold: int = Field(default=1, ge=0)
 
     # --- Logging ---
     log_dir: Path = Path("logs")
     log_level: str = "INFO"
     log_json: bool = False
+    log_json_file: bool = True
     log_hl7_payloads: bool = False
-    log_max_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
-    log_backup_count: int = Field(default=14, ge=1, le=365)
+    log_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
+    log_backup_count: int = Field(default=7, ge=1, le=365)
 
     @field_validator("simrs_schema", "openlab_schema", "simrs_cancel_table")
     @classmethod

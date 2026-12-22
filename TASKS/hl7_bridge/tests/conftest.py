@@ -467,6 +467,9 @@ class FakeOpenLabRepo:
         self.fetch_resend_calls += 1
         return list(self.resend_queue[:limit])
 
+    def fetch_existing_worklist_headers(self, reg_nos: Sequence[str]) -> set[str]:
+        return {str(r).strip() for r in reg_nos if str(r).strip() in self.worklist_headers}
+
     def fetch_nomor_lab(self, reg_nos: Sequence[str]) -> dict[str, str]:
         return {
             reg: self.nomor_lab_by_reg[reg]

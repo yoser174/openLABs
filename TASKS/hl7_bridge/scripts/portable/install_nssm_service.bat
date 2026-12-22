@@ -36,7 +36,7 @@ if errorlevel 1 exit /b 1
 "%NSSM%" set "%SERVICE_NAME%" AppStdout "%APP_DIR%\logs\service_stdout.log"
 "%NSSM%" set "%SERVICE_NAME%" AppStderr "%APP_DIR%\logs\service_stderr.log"
 "%NSSM%" set "%SERVICE_NAME%" AppRotateFiles 1
-"%NSSM%" set "%SERVICE_NAME%" AppRotateBytes 10485760
+"%NSSM%" set "%SERVICE_NAME%" AppRotateBytes 5242880
 
 echo Service "%SERVICE_NAME%" berhasil dipasang.
 echo Jalankan dengan: "%NSSM%" start %SERVICE_NAME%

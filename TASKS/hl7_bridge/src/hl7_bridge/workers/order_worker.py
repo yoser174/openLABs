@@ -6,7 +6,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import structlog
 
@@ -79,6 +79,8 @@ class OrderWorker:
         self._retry_gate_initialized: bool = False
         self._last_retry_safety_check: float = 0.0
         self._last_resend_safety_check: float = 0.0
+        self._last_lookback_check: float = 0.0
+        self._lookback_seen_skipped: set[str] = set()
 
     def _merge_next_retry_at(self, candidate: datetime | None) -> None:
         if candidate is None:
@@ -174,6 +176,9 @@ class OrderWorker:
                 )
                 if is_stream and sys_dt is not None:
                     last_safe_watermark = (sys_dt, reg)
+                    self._lookback_seen_skipped.add(reg)
+                elif source == "lookback":
+                    self._lookback_seen_skipped.add(reg)
                 elif is_resend:
                     clear_resend_nomors.append(reg)
                 elif is_retry:
@@ -285,6 +290,9 @@ class OrderWorker:
                     )
                     if is_stream and sys_dt is not None:
                         last_safe_watermark = (sys_dt, reg)
+                        self._lookback_seen_skipped.add(reg)
+                    elif source == "lookback":
+                        self._lookback_seen_skipped.add(reg)
                     elif is_resend:
                         clear_resend_nomors.append(reg)
                     stats.nacked += 1
@@ -371,6 +379,54 @@ class OrderWorker:
         entries = [(reg, sys_dt, orders_by_reg.get(reg)) for reg, sys_dt in refs]
         self._execute_batch(entries, source="stream", stats=stats)
 
+    def _process_lookback_sweep(self, stats: OrderBatchStats) -> None:
+        """Catch late-committed SIMRS orders whose ``sysdatetime`` fell behind ``wm_ts``."""
+        lookback_sec = self._settings.watermark_lookback_sec
+        if lookback_sec <= 0 or self._watermark_cache is None:
+            return
+        now_mono = self._monotonic_now()
+        if self._last_lookback_check <= 0.0:
+            self._last_lookback_check = now_mono
+            return
+        if (now_mono - self._last_lookback_check) < self._settings.lookback_interval_sec:
+            return
+        self._last_lookback_check = now_mono
+
+        wm_ts, _ = self._watermark_cache
+        lookback_start = wm_ts - timedelta(seconds=lookback_sec)
+        refs = self._simrs.fetch_changed_order_refs(
+            lookback_start,
+            "",
+            self._settings.batch_size,
+            cancelled=False,
+        )
+        if not refs:
+            return
+
+        candidate_regs = [
+            reg
+            for reg, sys_dt in refs
+            if sys_dt <= wm_ts and reg not in self._lookback_seen_skipped
+        ]
+        if not candidate_regs:
+            return
+
+        existing = self._openlab.fetch_existing_worklist_headers(candidate_regs)
+        missing_regs = [reg for reg in candidate_regs if reg not in existing]
+        if not missing_regs:
+            return
+
+        self._log.info(
+            "Lookback sweep recovered late-committed SIMRS orders",
+            count=len(missing_regs),
+            sample=missing_regs[:5],
+            lookback_sec=lookback_sec,
+        )
+        orders = self._simrs.fetch_orders_by_reg_nos(missing_regs, cancelled=False)
+        orders_by_reg = {o.no_pendaftaran: o for o in orders}
+        entries = [(reg, None, orders_by_reg.get(reg)) for reg in missing_regs]
+        self._execute_batch(entries, source="lookback", stats=stats)
+
     def _should_check_resend_queue(self) -> bool:
         if self._notify_listener is None:
             return True
@@ -438,13 +494,15 @@ class OrderWorker:
         stats = OrderBatchStats()
 
         self._process_new_stream(stats)
+        self._process_lookback_sweep(stats)
         if self._settings.bridge_active:
             self._process_resend_queue(stats)
         if self._settings.mllp_active:
             self._process_due_retries(stats)
 
         stats.duration_ms = round((self._monotonic_now() - t0) * 1000.0, 1)
-        if stats.bridged or stats.resends or stats.retried_ok or stats.nacked:
+        total_ok = stats.bridged + stats.resends + stats.retried_ok
+        if total_ok > 1 or stats.nacked or stats.skipped:
             self._log.info(
                 "Batch summary",
                 bridged=stats.bridged,
@@ -452,6 +510,14 @@ class OrderWorker:
                 retried_ok=stats.retried_ok,
                 nacked=stats.nacked,
                 skipped=stats.skipped,
+                duration_ms=stats.duration_ms,
+            )
+        elif total_ok == 1:
+            self._log.debug(
+                "Single-order batch complete",
+                bridged=stats.bridged,
+                resends=stats.resends,
+                retried_ok=stats.retried_ok,
                 duration_ms=stats.duration_ms,
             )
         else:

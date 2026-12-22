@@ -427,3 +427,51 @@ def test_cancel_worker_file_transport_writes_xo_file(tmp_path):
     data = (tmp_path / "hl7_outbox" / "ON2611180001_XO.hl7").read_bytes()
     assert b"ORM^O01" in data
     assert b"ORC|XO|REG_XO_FILE|" in data
+
+
+def test_order_worker_lookback_recovers_late_committed_order(tmp_path):
+    simrs = FakeSimrsRepo()
+    openlab = FakeOpenLabRepo()
+    openlab.schedules["dpjp"] = [ValidatorDoctor("ATD", "dr. A", "SIP1", "K1")]
+    t1 = datetime(2026, 12, 21, 10, 45, 18)
+    t_late = datetime(2026, 12, 21, 10, 44, 7)
+
+    # First order advances watermark to t1.
+    simrs.active_orders["312612210261"] = make_sample_order("312612210261", sysdatetime=t1)
+
+    settings = make_test_settings(tmp_path, transport="file").model_copy(
+        update={
+            "watermark_lookback_sec": 300,
+            "lookback_interval_sec": 1.0,
+        }
+    )
+    outbox = OutboxWriter(settings.resolved_outbox_dir(tmp_path))
+    clock = [100.0]
+    worker = OrderWorker(
+        settings,
+        simrs,
+        openlab,
+        ValidatorRouter(openlab),
+        mllp_client=None,
+        outbox_writer=outbox,
+        monotonic_now=lambda: clock[0],
+    )
+
+    stats1 = worker.run_once()
+    assert stats1.bridged == 1
+    assert openlab.watermarks["order_new"] == (t1, "312612210261")
+
+    # Late-committed order appears behind wm_ts (10:44:07 < 10:45:18).
+    simrs.active_orders["312612210260"] = make_sample_order("312612210260", sysdatetime=t_late)
+    clock[0] = 102.0  # past lookback_interval_sec
+
+    stats2 = worker.run_once()
+    assert stats2.bridged == 1
+    assert "312612210260" in openlab.worklist_headers
+    # Watermark must NOT move backwards.
+    assert openlab.watermarks["order_new"] == (t1, "312612210261")
+
+    # Subsequent sweep must not re-bridge already-existing orders.
+    clock[0] = 105.0
+    stats3 = worker.run_once()
+    assert stats3.bridged == 0

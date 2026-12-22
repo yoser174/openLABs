@@ -131,6 +131,24 @@ def configure_logging(
     )
     root_logger.addHandler(error_handler)
 
+    if settings.log_json_file:
+        json_formatter = structlog.stdlib.ProcessorFormatter(
+            foreign_pre_chain=shared_processors,
+            processors=[
+                structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+                structlog.processors.format_exc_info,
+                structlog.processors.JSONRenderer(sort_keys=True),
+            ],
+        )
+        json_handler = _make_rotating_handler(
+            path=log_dir / "bridge.jsonl",
+            level=logging.INFO,
+            max_bytes=settings.log_max_bytes,
+            backup_count=settings.log_backup_count,
+            formatter=json_formatter,
+        )
+        root_logger.addHandler(json_handler)
+
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.pool").setLevel(logging.WARNING)
 

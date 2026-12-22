@@ -196,6 +196,23 @@ class OpenLabRepo:
             rows = conn.execute(sql, {"tanggal": tanggal}).fetchall()
         return {str(r[0]).strip(): int(r[1]) for r in rows}
 
+    def fetch_existing_worklist_headers(self, reg_nos: Sequence[str]) -> set[str]:
+        """Return the subset of ``reg_nos`` that already exist in ``worklist_header``."""
+        cleaned = [str(r).strip() for r in reg_nos if str(r).strip()]
+        if not cleaned:
+            return set()
+        tbl_header = self._tbl("worklist_header")
+        sql = text(
+            f"""
+            SELECT no_pendaftaran
+            FROM {tbl_header}
+            WHERE no_pendaftaran IN :reg_nos
+            """
+        ).bindparams(bindparam("reg_nos", expanding=True))
+        with self._engine.connect() as conn:
+            rows = conn.execute(sql, {"reg_nos": cleaned}).fetchall()
+        return {str(r[0]).strip() for r in rows}
+
     def get_earliest_pending_retry_at(self, action_type: ActionType) -> datetime | None:
         """Return earliest ``next_retry_at`` (UTC) for ``PENDING`` retries, or ``None``."""
         tbl_retry = self._tbl("hl7_retry_queue")
